@@ -117,12 +117,15 @@ export function windowEnds(
 /**
  * Where playback goes next inside `[from, to]`, or `null` to stop.
  *
- * The window-bounded twin of `nextPlaybackPosition`: the same rule that
- * an overshooting stride lands on the window's last frame rather than
- * stopping short of it, and the same rule that the answer only ever moves
- * forward. With `loop`, running off the end starts the window again at
- * its first frame — the day, or the whole archive, plays round and round
- * until the viewer stops it.
+ * A stride wider than one can jump clean over the window's last frame (at
+ * 64x it overshoots by up to three), which would strand the playhead short
+ * of the end and leave the newest frames unwatchable at speed. So an
+ * overshoot lands on the last frame instead of stopping early. That
+ * fallback only ever moves forward: the playback loop treats any non-null
+ * answer as progress, so a position at or behind the playhead would spin
+ * it on one frame for good. With `loop`, running off the end starts the
+ * window again at its first frame — the day, or the whole archive, plays
+ * round and round until the viewer stops it.
  */
 export function nextInWindow(
   present: Uint8Array,
