@@ -2239,7 +2239,7 @@ export class WebcamTimelapseCard extends LitElement {
           <ha-icon icon="mdi:chevron-left"></ha-icon>
         </ha-icon-button>
         <input
-          class="date"
+          class="day-picker"
           type="date"
           aria-label=${this.t("controls.day")}
           .value=${day?.date ?? ""}

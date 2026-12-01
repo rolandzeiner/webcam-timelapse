@@ -65,7 +65,7 @@ const root = (el: Card): ShadowRoot => el.shadowRoot!;
 const scrubber = (el: Card): HTMLInputElement =>
   root(el).querySelector<HTMLInputElement>('.timerow input[type="range"]')!;
 const dateInput = (el: Card): HTMLInputElement =>
-  root(el).querySelector<HTMLInputElement>(".dayrow input.date")!;
+  root(el).querySelector<HTMLInputElement>(".dayrow input.day-picker")!;
 const dayButtons = (el: Card): (HTMLElement & { disabled: boolean })[] =>
   Array.from(root(el).querySelectorAll<HTMLElement & { disabled: boolean }>(".day-step"));
 

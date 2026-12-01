@@ -719,7 +719,7 @@ var Pe=(e,t,n)=>(n.configurable=!0,n.enumerable=!0,Reflect.decorate&&typeof t!=`
 
   /* The native picker: a calendar on every phone for free, and the
      keyboard and screen reader handling that comes with it. */
-  .date {
+  .day-picker {
     block-size: 32px;
     box-sizing: border-box;
     padding: 0 6px;
@@ -731,7 +731,7 @@ var Pe=(e,t,n)=>(n.configurable=!0,n.enumerable=!0,Reflect.decorate&&typeof t!=`
     font-size: var(--ha-font-size-m, 14px);
   }
 
-  .date:focus-visible,
+  .day-picker:focus-visible,
   .now:focus-visible {
     outline: 2px solid var(--wtl-accent);
     outline-offset: 2px;
@@ -790,8 +790,11 @@ var Pe=(e,t,n)=>(n.configurable=!0,n.enumerable=!0,Reflect.decorate&&typeof t!=`
     margin: 4px 6px;
   }
 
+  /* The end padding keeps the time off the card's edge on a phone,
+     where the row's own padding shrinks to 2px. */
   .clock {
     min-inline-size: 3em;
+    padding-inline-end: 6px;
     text-align: end;
     font-size: var(--ha-font-size-m, 14px);
     font-variant-numeric: tabular-nums;
@@ -811,7 +814,7 @@ var Pe=(e,t,n)=>(n.configurable=!0,n.enumerable=!0,Reflect.decorate&&typeof t!=`
       padding-top: 6px;
     }
 
-    .date {
+    .day-picker {
       padding: 0 2px;
       font-size: var(--ha-font-size-s, 12px);
     }
@@ -2294,7 +2297,7 @@ var Pe=(e,t,n)=>(n.configurable=!0,n.enumerable=!0,Reflect.decorate&&typeof t!=`
           <ha-icon icon="mdi:chevron-left"></ha-icon>
         </ha-icon-button>
         <input
-          class="date"
+          class="day-picker"
           type="date"
           aria-label=${this.t(`controls.day`)}
           .value=${n?.date??``}
