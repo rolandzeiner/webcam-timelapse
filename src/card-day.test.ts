@@ -264,3 +264,85 @@ describe("the repeat button", () => {
     expect(button(again).getAttribute("aria-pressed")).toBe("false");
   });
 });
+
+describe("full screen", () => {
+  const layer = (): HTMLElement | null => document.body.querySelector('[role="dialog"]');
+  const caption = (): string => layer()?.querySelector("div")?.textContent ?? "";
+  const key = (target: EventTarget, name: string): KeyboardEvent => {
+    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  /** Let frames "decode", so the stage has a picture full screen can show. */
+  function decodedFrames(): void {
+    vi.spyOn(HTMLImageElement.prototype, "decode").mockResolvedValue(undefined);
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(1024);
+    vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(768);
+    vi.spyOn(HTMLImageElement.prototype, "currentSrc", "get").mockImplementation(function (
+      this: HTMLImageElement,
+    ) {
+      return this.src;
+    });
+  }
+
+  async function opened(): Promise<Card> {
+    decodedFrames();
+    const el = await mount({ title: "Garden" });
+    await vi.waitFor(() => {
+      root(el).querySelector<HTMLElement>(".layers")!.click();
+      expect(layer()).not.toBeNull();
+    });
+    return el;
+  }
+
+  it("opens on a tap over the page, with the frame on the stage and its caption", async () => {
+    await opened();
+    expect(layer()!.parentElement).toBe(document.body);
+    expect(layer()!.getAttribute("aria-modal")).toBe("true");
+    expect(layer()!.querySelector("img")!.src).toBe("blob:frame");
+    expect(caption()).toBe("Garden · LIVE");
+  });
+
+  it("opens from the keyboard too", async () => {
+    decodedFrames();
+    const el = await mount();
+    const picture = root(el).querySelector<HTMLElement>(".layers")!;
+    await vi.waitFor(() => {
+      key(picture, "Enter");
+      expect(layer()).not.toBeNull();
+    });
+  });
+
+  it("follows a step back in time", async () => {
+    const el = await opened();
+    key(layer()!, "ArrowLeft");
+    await settled(el);
+    await vi.waitFor(() => expect(caption()).not.toContain("LIVE"));
+    expect(caption()).toMatch(/^Garden · /);
+  });
+
+  it("keeps Tab inside, and closes on Escape with focus back on the picture", async () => {
+    const el = await opened();
+    expect(key(layer()!, "Tab").defaultPrevented).toBe(true);
+    expect(key(layer()!, "Escape").defaultPrevented).toBe(true);
+    expect(layer()).toBeNull();
+    expect(root(el).activeElement).toBe(root(el).querySelector(".layers"));
+  });
+
+  it("closes when the card leaves the page", async () => {
+    const el = await opened();
+    el.remove();
+    expect(layer()).toBeNull();
+  });
+});
+
+describe("the card size", () => {
+  const size = (el: Card): number => (el as Card & { getCardSize(): number }).getCardSize();
+
+  it("counts the name row, and drops it with show_name off and no title", async () => {
+    expect(size(await mount())).toBe(11);
+    expect(size(await mount({ show_name: false }))).toBe(10);
+  });
+});

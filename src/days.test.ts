@@ -132,6 +132,30 @@ describe("nextInWindow", () => {
   it("has nowhere to go in an empty window", () => {
     expect(nextInWindow(present, 7, 1, { from: 7, to: 8 }, true)).toBeNull();
   });
+
+  it("steps over an outage the stride lands inside", () => {
+    const gappy = new Uint8Array(30).fill(1);
+    for (let i = 12; i < 20; i++) gappy[i] = 0;
+    // Stride 4 from 10 aims at 14, a hole: playback jumps to the far side
+    // of the gap instead of stalling on blanks.
+    expect(nextInWindow(gappy, 10, 4, { from: 0, to: 29 }, false)).toBe(20);
+  });
+
+  it("never hands the playback loop a position that is not progress", () => {
+    // Without loop, any non-null answer is taken as an advance, so one at
+    // or behind the playhead would spin the loop on a single frame.
+    const gappy = new Uint8Array(50).fill(1);
+    for (const hole of [7, 8, 9, 30, 31, 48, 49]) gappy[hole] = 0;
+    const whole = { from: 0, to: 49 };
+    const regressions: [stride: number, position: number, next: number][] = [];
+    for (const stride of [1, 2, 4, 8]) {
+      for (let position = 0; position < 50; position++) {
+        const next = nextInWindow(gappy, position, stride, whole, false);
+        if (next !== null && next <= position) regressions.push([stride, position, next]);
+      }
+    }
+    expect(regressions).toEqual([]);
+  });
 });
 
 describe("windowEnds", () => {
