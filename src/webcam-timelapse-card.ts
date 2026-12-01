@@ -1686,13 +1686,13 @@ export class WebcamTimelapseCard extends LitElement {
     if (!(this.config.camera_entity in this.hass.states)) {
       return html`
         <ha-card>
-          ${this.renderName()}
           ${versionBanner(this.hass, {
             domain: "webcam_timelapse",
             version: CARD_VERSION,
             name: "Webcam Timelapse",
             preview: this.preview,
           })}
+          ${this.renderName()}
           ${this.renderMissing([this.config.camera_entity])}
         </ha-card>
       `;
@@ -1700,13 +1700,13 @@ export class WebcamTimelapseCard extends LitElement {
 
     return html`
       <ha-card class=${this._fixedHeight ? "fixed-height" : ""}>
-        ${this.renderName()}
         ${versionBanner(this.hass, {
           domain: "webcam_timelapse",
           version: CARD_VERSION,
           name: "Webcam Timelapse",
           preview: this.preview,
         })}
+        ${this.renderName()}
         ${this.renderStage(slot)}
         ${this.renderMissingReadouts()}
         ${

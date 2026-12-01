@@ -1511,8 +1511,8 @@ color: CanvasText;
       </ha-icon-button>
     </div>`}exportErrorKey(e){return(typeof e==`object`&&e&&`code`in e?String(e.code):``)||`unknown`}presetExport(e){this.exportRange=e===null?null:kn(this.index,e)}exportErrorText(e,t){let n=this.t(`export.error.${e}`);return n.startsWith(`export.error.`)?t||this.t(`export.error.unknown`):n}get timeZone(){return this.hass?.config?.time_zone??Intl.DateTimeFormat().resolvedOptions().timeZone}get language(){return this.hass?.locale?.language??this.hass?.language??`en`}t(e,t){return t===void 0?U(e,this.language):U(e,this.language,`{v}`,t)}get atLive(){return this.position>=this.index.count-1}get days(){let e=[this.index.t0,this.index.count,this.index.step,JSON.stringify(this.index.gaps),this.timeZone].join(`|`);return this.daysCache?.key!==e&&(this.daysCache={key:e,days:wt(this.index,this.present,this.timeZone)}),this.daysCache.days}get window(){let e={from:0,to:Math.max(0,this.index.count-1)};if(!this.config?.day_timeline)return e;let t=this.days[Tt(this.days,this.position)];return t?{from:t.from,to:t.to}:e}shiftDay(e){let t=this.days,n=q(t,Tt(t,this.position)+e,e);n<0||this.moveToDay(t[n])}moveToDay(e){this.goTo(kt(this.index,this.present,e,this.position,this.timeZone))}openFullscreen(){if(this.fullscreenLayer||!this.shownSrc)return;let e=document.createElement(`div`);e.setAttribute(`role`,`dialog`),e.setAttribute(`aria-modal`,`true`),e.setAttribute(`aria-label`,this.t(`actions.show_fullscreen`)),e.tabIndex=-1,Object.assign(e.style,{position:`fixed`,inset:`0`,zIndex:`9999`,display:`flex`,flexDirection:`column`,alignItems:`center`,justifyContent:`center`,background:`rgba(0, 0, 0, 0.92)`,cursor:`zoom-out`});let t=document.createElement(`img`);t.alt=``,Object.assign(t.style,{maxWidth:`100vw`,maxHeight:`calc(100vh - 40px)`,objectFit:`contain`});let n=document.createElement(`div`);Object.assign(n.style,{color:`#fff`,font:`14px var(--ha-font-family-body, sans-serif)`,padding:`8px`}),e.append(t,n),e.addEventListener(`click`,this.closeFullscreen),e.addEventListener(`keydown`,this.onFullscreenKey),document.body.append(e),this.fullscreenLayer=e,this.updateFullscreen(),e.focus()}updateFullscreen(){let e=this.fullscreenLayer;if(!e||!this.shownSrc)return;let t=e.querySelector(`img`),n=e.querySelector(`div`);if(!t||!n)return;t.src!==this.shownSrc&&(t.src=this.shownSrc),t.style.filter=this.frameFilter;let r=It(this.index,this.position),i=this.config?.camera_entity??``;n.textContent=[this.config?.title??this.hass?.states[i]?.attributes.friendly_name,this.atLive?this.t(`badge.live`):r===null?``:St(r,this.timeZone,this.language)].filter(Boolean).join(` · `)}get onGap(){return this.present.length>0&&!this.present[this.position]}render(){if(!this.config||!this.hass)return j`<ha-card></ha-card>`;let e=this.index.t0===null?null:this.index.t0+this.position*this.index.step;return this.config.camera_entity in this.hass.states?j`
       <ha-card class=${this._fixedHeight?`fixed-height`:``}>
-        ${this.renderName()}
         ${Kr(this.hass,{domain:`webcam_timelapse`,version:et,name:`Webcam Timelapse`,preview:this.preview})}
+        ${this.renderName()}
         ${this.renderStage(e)}
         ${this.renderMissingReadouts()}
         ${Bt(this.index)?this.config.day_timeline?j`${this.renderDayRow()}${this.renderTimeRow(e)}`:this.renderTimeline(e):N}
@@ -1520,8 +1520,8 @@ color: CanvasText;
       </ha-card>
     `:j`
         <ha-card>
-          ${this.renderName()}
           ${Kr(this.hass,{domain:`webcam_timelapse`,version:et,name:`Webcam Timelapse`,preview:this.preview})}
+          ${this.renderName()}
           ${this.renderMissing([this.config.camera_entity])}
         </ha-card>
       `}renderMissing(e){return j`
