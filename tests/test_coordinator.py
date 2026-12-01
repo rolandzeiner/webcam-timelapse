@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -20,6 +21,7 @@ from custom_components.webcam_timelapse.const import (
     CAPTURE_SECOND_MAX,
     CAPTURE_SECOND_MIN,
     CONF_CAPTURE_INTERVAL,
+    CONF_FRAMES_PATH,
     CONF_RETENTION_DAYS,
     DOMAIN,
 )
@@ -702,3 +704,32 @@ async def test_backfill_survives_an_unreadable_frame(
 
     # Recorded (as unusable) rather than left missing, so it is not retried.
     assert frame_store.read_luma(frames) == {1_785_585_600: 0}
+
+
+async def test_a_storage_folder_inside_www_raises_a_repair(
+    hass: HomeAssistant, mock_fetch: AsyncMock, tmp_path: Path
+) -> None:
+    """An entry saved before the forms refused www is flagged at setup."""
+    # PHACC's config dir is shared by every test; setup writes frames here.
+    hass.config.config_dir = str(tmp_path)
+    public = hass.config.path("www", "webcam")
+    entry = make_entry(**{CONF_FRAMES_PATH: public})
+    assert await setup_entry(hass, entry)
+
+    issue = ir.async_get(hass).async_get_issue(
+        DOMAIN, f"frames_public_{entry.entry_id}"
+    )
+    assert issue is not None
+    assert issue.translation_placeholders["path"] == public
+
+
+async def test_the_default_storage_folder_raises_no_repair(
+    hass: HomeAssistant, mock_fetch: AsyncMock
+) -> None:
+    entry = make_entry()
+    assert await setup_entry(hass, entry)
+
+    assert (
+        ir.async_get(hass).async_get_issue(DOMAIN, f"frames_public_{entry.entry_id}")
+        is None
+    )

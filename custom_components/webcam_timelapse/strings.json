@@ -33,7 +33,7 @@
               "max_width": "Frames are scaled down to this width. Images already narrower are left alone.",
               "quality": "Higher keeps more detail and uses more disk.",
               "live_refresh": "How often the camera entity fetches a fresh image. Set to 0 to only ever show the last captured frame.",
-              "frames_path": "Leave empty to store frames inside Home Assistant's config folder, where backups skip them.",
+              "frames_path": "Leave empty to store frames inside Home Assistant's config folder, where backups skip them. Not inside www: Home Assistant serves that folder without login.",
               "username": "Only needed if the camera is behind HTTP basic authentication."
             }
           },
@@ -146,7 +146,8 @@
       "timeout": "The camera did not respond in time.",
       "invalid_light": "Only lights and switches can be used as capture lights.",
       "invalid_light_window": "The time window has to start and end at different times.",
-      "invalid_active_window": "The active hours start and end at the same time."
+      "invalid_active_window": "The active hours start and end at the same time.",
+      "frames_path_public": "That folder is inside www, which Home Assistant serves without login at /local/. Choose a folder outside www."
     },
     "abort": {
       "already_configured": "This image URL is already set up.",
@@ -236,7 +237,8 @@
       "timeout": "The camera did not respond in time.",
       "invalid_light": "Only lights and switches can be used as capture lights.",
       "invalid_light_window": "The time window has to start and end at different times.",
-      "invalid_active_window": "The active hours start and end at the same time."
+      "invalid_active_window": "The active hours start and end at the same time.",
+      "frames_path_public": "That folder is inside www, which Home Assistant serves without login at /local/. Choose a folder outside www."
     }
   },
   "selector": {
@@ -491,6 +493,10 @@
     "camera_offline": {
       "title": "{entry_title} has stopped sending new images",
       "description": "The last {ticks} captures returned exactly the same image, which usually means the camera, or the software feeding it, has stopped. Frames are not being saved until it recovers, so the timelapse will show a gap for this period.\n\nCheck that the camera is powered on and that its image URL still opens in a browser."
+    },
+    "frames_public": {
+      "title": "{entry_title}: frames are public",
+      "description": "The storage folder {path} is inside www, which Home Assistant serves without login at /local/. Anyone who can reach Home Assistant can open these frames, and their names are easy to guess. Choose a folder outside www in the camera's options, then move or delete the frames left in {path}."
     },
     "low_disk_stopped": {
       "title": "Webcam captures are stopped: low disk space",

@@ -59,6 +59,7 @@ from .schedule import active_window, is_active
 _LOGGER = logging.getLogger(__name__)
 
 _ISSUE_CAMERA_OFFLINE = "camera_offline"
+_ISSUE_FRAMES_PUBLIC = "frames_public"
 
 type WebcamTimelapseConfigEntry = ConfigEntry["WebcamTimelapseCoordinator"]
 
@@ -192,6 +193,29 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self.hass.async_add_executor_job(
             lambda: self.frames_dir.mkdir(parents=True, exist_ok=True)
         )
+
+        # The setup and options forms refuse a storage folder inside www;
+        # an entry saved before they did is flagged here instead.
+        issue_id = f"{_ISSUE_FRAMES_PUBLIC}_{self._entry.entry_id}"
+        if await self.hass.async_add_executor_job(
+            frame_store.in_public_www,
+            self.frames_dir,
+            Path(self.hass.config.path("www")),
+        ):
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.ERROR,
+                translation_key=_ISSUE_FRAMES_PUBLIC,
+                translation_placeholders={
+                    "entry_title": self._entry.title,
+                    "path": str(self.frames_dir),
+                },
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
         # Every allowed interval divides 60, so this lands on a clean
         # wall-clock grid. The second is this entry's own: late enough for

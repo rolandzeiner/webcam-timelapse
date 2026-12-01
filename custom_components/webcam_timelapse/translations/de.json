@@ -33,7 +33,7 @@
               "max_width": "Bilder werden auf diese Breite verkleinert. Schmalere Bilder bleiben unverändert.",
               "quality": "Höhere Werte behalten mehr Details und brauchen mehr Speicher.",
               "live_refresh": "Wie oft die Kamera-Entität ein frisches Bild holt. 0 zeigt immer nur das zuletzt aufgenommene Bild.",
-              "frames_path": "Leer lassen, um die Bilder im Konfigurationsordner von Home Assistant zu speichern, wo Backups sie überspringen.",
+              "frames_path": "Leer lassen, um die Bilder im Konfigurationsordner von Home Assistant zu speichern, wo Backups sie überspringen. Nicht in www: Diesen Ordner liefert Home Assistant ohne Anmeldung aus.",
               "username": "Nur nötig, wenn die Kamera per HTTP-Basisauthentifizierung geschützt ist."
             }
           },
@@ -146,7 +146,8 @@
       "timeout": "Die Kamera hat nicht rechtzeitig geantwortet.",
       "invalid_light": "Als Licht für die Aufnahme können nur Lichter und Schalter verwendet werden.",
       "invalid_light_window": "Das Zeitfenster muss zu unterschiedlichen Uhrzeiten beginnen und enden.",
-      "invalid_active_window": "Die aktiven Zeiten beginnen und enden zur selben Uhrzeit."
+      "invalid_active_window": "Die aktiven Zeiten beginnen und enden zur selben Uhrzeit.",
+      "frames_path_public": "Dieser Ordner liegt in www, das Home Assistant ohne Anmeldung unter /local/ ausliefert. Wähle einen Ordner außerhalb von www."
     },
     "abort": {
       "already_configured": "Diese Bild-URL ist bereits eingerichtet.",
@@ -236,7 +237,8 @@
       "timeout": "Die Kamera hat nicht rechtzeitig geantwortet.",
       "invalid_light": "Als Licht für die Aufnahme können nur Lichter und Schalter verwendet werden.",
       "invalid_light_window": "Das Zeitfenster muss zu unterschiedlichen Uhrzeiten beginnen und enden.",
-      "invalid_active_window": "Die aktiven Zeiten beginnen und enden zur selben Uhrzeit."
+      "invalid_active_window": "Die aktiven Zeiten beginnen und enden zur selben Uhrzeit.",
+      "frames_path_public": "Dieser Ordner liegt in www, das Home Assistant ohne Anmeldung unter /local/ ausliefert. Wähle einen Ordner außerhalb von www."
     }
   },
   "selector": {
@@ -491,6 +493,10 @@
     "camera_offline": {
       "title": "{entry_title} sendet keine neuen Bilder mehr",
       "description": "Die letzten {ticks} Aufnahmen haben exakt dasselbe Bild geliefert. Meist heißt das, dass die Kamera oder die Software dahinter steht. Bis sie sich erholt, werden keine Bilder gespeichert, im Zeitraffer entsteht also eine Lücke.\n\nPrüfe, ob die Kamera eingeschaltet ist und ob sich ihre Bild-URL noch im Browser öffnen lässt."
+    },
+    "frames_public": {
+      "title": "{entry_title}: Bilder sind öffentlich",
+      "description": "Der Speicherordner {path} liegt in www, das Home Assistant ohne Anmeldung unter /local/ ausliefert. Alle, die Home Assistant erreichen, können diese Bilder öffnen, und ihre Namen sind leicht zu erraten. Wähle in den Optionen der Kamera einen Ordner außerhalb von www und verschiebe oder lösche danach die Bilder, die in {path} geblieben sind."
     },
     "low_disk_stopped": {
       "title": "Webcam-Aufnahmen angehalten: wenig Speicherplatz",

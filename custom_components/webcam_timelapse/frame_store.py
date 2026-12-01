@@ -96,6 +96,17 @@ def scan_slots(frames_dir: Path) -> list[int]:
     return slots
 
 
+def in_public_www(folder: Path, www: Path) -> bool:
+    """Whether ``folder`` is, or lies under, Home Assistant's ``www``.
+
+    ``www`` is served without login at ``/local/``, and frame names are
+    epoch seconds on a fixed grid, so an archive in there can be fetched
+    whole by anyone who can reach the instance. Both paths are resolved,
+    so ``..`` and symlinks don't hide where the folder really is.
+    """
+    return folder.resolve().is_relative_to(www.resolve())
+
+
 def frame_sizes(frames_dir: Path, slots: list[int]) -> list[tuple[int, int]]:
     """``(slot, size)`` for each of ``slots``, oldest first.
 

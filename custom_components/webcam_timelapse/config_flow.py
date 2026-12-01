@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -96,6 +97,7 @@ from .const import (
     USER_AGENT,
 )
 from .disk_guard import get_guard
+from .frame_store import in_public_www
 from .lights import lights_mode, lights_window
 from .schedule import active_window
 
@@ -529,6 +531,12 @@ async def _validate(
     if (window := active_window(flat)) is not None and window[0] == window[1]:
         errors["base"] = "invalid_active_window"
         return {}, errors
+
+    if folder := str(flat.get(CONF_FRAMES_PATH) or "").strip():
+        www = Path(hass.config.path("www"))
+        if await hass.async_add_executor_job(in_public_www, Path(folder), www):
+            errors["base"] = "frames_path_public"
+            return {}, errors
 
     probe_error = await async_probe_url(
         hass,

@@ -167,6 +167,7 @@ async def async_remove_entry(
     keep warning about a camera nobody records any more.
     """
     ir.async_delete_issue(hass, DOMAIN, f"camera_offline_{entry.entry_id}")
+    ir.async_delete_issue(hass, DOMAIN, f"frames_public_{entry.entry_id}")
     async_forget_exporter(hass, entry.entry_id)
     entry_frames = frames_root(hass) / entry.entry_id
     await hass.async_add_executor_job(

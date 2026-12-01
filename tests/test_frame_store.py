@@ -311,3 +311,20 @@ def test_frame_sizes_skips_a_frame_that_is_gone(tmp_path: Path) -> None:
     frame_store.write_frame(tmp_path, 1200, b"abcdef")
     # 1800 was scanned but pruned on another thread before it was measured.
     assert frame_store.frame_sizes(tmp_path, [600, 1200, 1800]) == [(600, 3), (1200, 6)]
+
+
+def test_in_public_www(tmp_path: Path) -> None:
+    www = tmp_path / "www"
+    (www / "cam").mkdir(parents=True)
+    (tmp_path / "www2").mkdir()
+    (tmp_path / "frames").mkdir()
+    (tmp_path / "frames" / "link").symlink_to(www / "cam")
+
+    assert frame_store.in_public_www(www, www)
+    assert frame_store.in_public_www(www / "cam", www)
+    # Resolved first, so neither `..` nor a symlink hides the real place.
+    assert frame_store.in_public_www(tmp_path / "frames" / ".." / "www" / "cam", www)
+    assert frame_store.in_public_www(tmp_path / "frames" / "link", www)
+    # A sibling whose name only starts like www is not inside it.
+    assert not frame_store.in_public_www(tmp_path / "www2", www)
+    assert not frame_store.in_public_www(tmp_path / "frames", www)

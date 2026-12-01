@@ -340,6 +340,22 @@ async def test_user_flow_without_lights_stores_the_defaults(
     assert result["data"][CONF_LIGHTS_WINDOW_END] == "06:00:00"
 
 
+async def test_a_storage_folder_inside_www_is_refused(
+    hass: HomeAssistant, mock_probe: AsyncMock
+) -> None:
+    """www is served without login at /local/: frames there would be public."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input(advanced={CONF_FRAMES_PATH: hass.config.path("www", "webcam")}),
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "frames_path_public"}
+
+
 async def test_a_window_that_starts_when_it_ends_is_refused(
     hass: HomeAssistant, mock_probe: AsyncMock
 ) -> None:
