@@ -51,1793 +51,1164 @@ var Pe=(e,t,n)=>(n.configurable=!0,n.enumerable=!0,Reflect.decorate&&typeof t!=`
 * @license
 * Copyright 2017 Google LLC
 * SPDX-License-Identifier: BSD-3-Clause
-*/function Fe(e,t){return(n,r,i)=>{let a=t=>t.renderRoot?.querySelector(e)??null;if(t){let{get:e,set:t}=typeof r==`object`?n:i??(()=>{let e=Symbol();return{get(){return this[e]},set(t){this[e]=t}}})();return Pe(n,r,{get(){let n=e.call(this);return n===void 0&&(n=a(this),(n!==null||this.hasUpdated)&&t.call(this,n)),n}})}return Pe(n,r,{get(){return a(this)}})}}var Ie=o`
-  :host {
-    --wtl-accent: var(--primary-color, #03a9f4);
-    --wtl-surface: var(--card-background-color, #fff);
-    --wtl-text: var(--primary-text-color, #212121);
-    --wtl-muted: var(--secondary-text-color, #727272);
-    --wtl-divider: var(--divider-color, #e0e0e0);
-    --wtl-gap: var(--error-color, #db4437);
-    --wtl-radius: var(--ha-card-border-radius, 12px);
-    /* Frames are ~4:3; reserving the box up front stops the card from
-       jumping when the first image decodes. */
-    --wtl-aspect: 4 / 3;
-
-    display: block;
-    container-type: inline-size;
-    /* Named, because .stage is a container too (for the crop's cq
-       units): an unnamed @container query from inside the stage would
-       measure the stage instead of the card. */
-    container-name: wtl-card;
-  }
-
-  /* Fill the grid cell the dashboard gave us.
-     A sections view puts a fixed pixel height on the cell WRAPPER whenever
-     the card's rows are numeric -- which a user also causes by dragging the
-     row handle, since a stored grid_options overrides what getGridOptions()
-     returns -- and styles nothing inside that wrapper.
-     The host is display: block, so IT is the containing block for ha-card,
-     and a percentage height against a containing block whose own height is
-     auto computes to auto. The two declarations therefore only work as a
-     pair: without the host's, ha-card sizes to its content, overflows a cell
-     too short for it, and is painted over the card underneath.
-     Gated on the layout HA sets on the card ("grid" in a sections view and
-     its edit dialog, "panel" in a panel view), the way Mushroom and HA's tile
-     card gate it. The add-card picker sets none and centres each preview in
-     a tile as tall as the tallest preview in its row; an ungated 100%
-     resolves against that tile and stretches the card down to it. */
-  :host([layout="grid"]),
-  :host([layout="panel"]) {
-    block-size: 100%;
-  }
-  :host([layout="grid"]) ha-card,
-  :host([layout="panel"]) ha-card {
-    block-size: 100%;
-  }
-
-  /* A fixed-height cell (ha-card.fixed-height, set by the card from
-     _fixedHeight): the card becomes a column and its parts give way in a
-     fixed order. The picture is the one thing that has to stay whole, so
-     the stage shrinks last, the timeline never, and the export panel
-     first -- down to a floor, after which it is the card's one scroller.
-     Nothing here touches auto height: on a masonry view or in the picker
-     the card still takes its natural height. */
-  ha-card.fixed-height {
-    display: flex;
-    flex-direction: column;
-  }
-  /* min-block-size is what lets a flex item shrink below its content;
-     the floor keeps a picture on screen in a cell too short for the rest.
-     The frames are object-fit: contain, so a shorter stage letterboxes
-     them on the sides and the overlays keep their corners. */
-  ha-card.fixed-height .stage {
-    flex: 0 1 auto;
-    min-block-size: 96px;
-  }
-  ha-card.fixed-height .timeline,
-  ha-card.fixed-height .name,
-  ha-card.fixed-height .dayrow,
-  ha-card.fixed-height .timerow,
-  ha-card.fixed-height .warning {
-    flex-shrink: 0;
-  }
-  /* flex-shrink 4 against the stage's 1: the export absorbs the squeeze
-     first, and only once it sits on its floor does the stage give up a
-     pixel. The wrapper takes the flex, the panel inside it scrolls, so the
-     panel's border stays put while its rows move. The panel's 12 px
-     padding keeps the focus rings inside the clip at either end of the
-     scroll. In between, Tab scrolls a control only until its border meets
-     the edge, which would cut its ring (2 px at a 2 px offset), so
-     scroll-padding-block keeps 6 px clear. */
-  ha-card.fixed-height .export {
-    display: flex;
-    flex-direction: column;
-    flex: 0 4 auto;
-    min-block-size: 140px;
-  }
-  ha-card.fixed-height .export-panel {
-    flex: 1 1 auto;
-    min-block-size: 0;
-    overflow-y: auto;
-    scroll-padding-block: 6px;
-  }
-
-  ha-card {
-    overflow: hidden;
-  }
-
-  /* --- stage ------------------------------------------------------- */
-
-  .stage {
-    position: relative;
-    width: 100%;
-    aspect-ratio: var(--wtl-aspect);
-    background: #000;
-    overflow: hidden;
-    /* For the export crop, which sizes itself to the letterboxed frame
-       in cq units. Safe as size containment: the stage's height comes
-       from its width and aspect-ratio, never from what is inside it. */
-    container-type: size;
-    container-name: wtl-stage;
-  }
-
-  /* The frame as object-fit: contain draws it inside the stage, so the
-     crop window can be placed in percentages of the picture itself. */
-  .crop-frame {
-    position: absolute;
-    inset: 0;
-    margin: auto;
-    width: min(100cqw, calc(100cqh * var(--wtl-frame-ratio)));
-    height: min(100cqh, calc(100cqw / var(--wtl-frame-ratio)));
-    overflow: hidden;
-    pointer-events: none;
-  }
-
-  /* What the video keeps. The rest of the picture is dimmed by the
-     window's own shadow, clipped to the frame above — one element, so
-     the bright part and the dim part can never drift apart. */
-  .crop-window {
-    position: absolute;
-    box-sizing: border-box;
-    border: 2px solid var(--wtl-accent);
-    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
-    pointer-events: auto;
-    touch-action: none;
-  }
-
-  .crop-window.x {
-    cursor: ew-resize;
-  }
-
-  .crop-window.y {
-    cursor: ns-resize;
-  }
-
-  /* Wrapper whose only job is to be a stacking context.
-
-     revealFrame() writes z-index onto the two layers so the incoming
-     frame paints over the outgoing one. Without this wrapper that
-     z-index competes with every other child of .stage — the timestamp,
-     the live/gap badge, the sensor readout, the error panel — all of
-     which are positioned at z-index auto and had been relying on DOM
-     order to paint on top. Adding z-index to the images silently pushed
-     the whole overlay underneath an opaque photo.
-
-     position + a numeric z-index makes this element a stacking context,
-     so the layers' z-index is scoped to this subtree and can only ever
-     rank the two images against each other. */
-  .layers {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    overflow: hidden;
-    cursor: pointer;
-  }
-
-  /* Inset, because the layers fill the stage — an outset ring would be
-     clipped away by the stage's own overflow and the focus state would
-     be invisible exactly where it matters most. */
-  .layers:focus-visible {
-    outline: 2px solid var(--wtl-accent);
-    outline-offset: -2px;
-  }
-
-  /* opacity, z-index and transition are set imperatively by
-     revealFrame() and are deliberately absent here.
-
-     They used to live in this block as a symmetric crossfade: outgoing
-     1 -> 0 while incoming 0 -> 1. That is not a crossfade. Two stacked
-     elements with independent opacities do not composite to an opaque
-     result — at the midpoint the stage renders
-
-         0.5*new + 0.25*old + 0.25*background
-
-     and this background is #000, so every frame transition dipped ~25%
-     toward black. A per-frame luminance pulse is exactly the artifact
-     the deflicker pass exists to remove.
-
-     The fix holds the outgoing frame fully opaque underneath and fades
-     only the incoming one in on top of it, compositing to
-
-         b*new + (1-b)*old
-
-     with no background term. That needs z-order to follow which layer
-     is incoming, and DOM order cannot express it: layer b always paints
-     over layer a. Hence z-index, hence inline.
-
-     Gap dimming is folded into --wtl-frame-filter rather than opacity,
-     so it cannot collide with the fade. */
-  .layer {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    opacity: 0;
-    filter: var(--wtl-frame-filter, none);
-  }
-
-  .empty .detail {
-    font-size: var(--ha-font-size-s, 12px);
-    opacity: 0.75;
-    max-width: 34ch;
-  }
-
-  .empty {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    gap: 8px;
-    padding: 16px;
-    text-align: center;
-    color: var(--wtl-muted);
-    font-size: var(--ha-font-size-m, 14px);
-  }
-
-  /* --- overlays ---------------------------------------------------- */
-
-  /* The overlays' scrims are flat on purpose: no backdrop-filter. Five
-     blurred scrims over the picture cost a wall tablet (Galaxy Tab A8)
-     about 10 points of CPU whenever anything on screen animated, the
-     card's own playback and minute fade included, because the WebView
-     redraws the whole frame and re-blurs each one every time. A flat
-     60 % scrim keeps the text as legible at none of that cost.
-
-     Passive labels, so they must not eat the click that opens the
-     camera's more-info dialog — they sit over the picture and would
-     otherwise punch two dead rectangles into it. */
-  .stamp,
-  .badge {
-    pointer-events: none;
-    position: absolute;
-    padding: 4px 8px;
-    border-radius: 6px;
-    background: rgba(0, 0, 0, 0.6);
-    color: #fff;
-    font-size: var(--ha-font-size-s, 12px);
-    /* Digits must not shift width as the clock ticks. */
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Top-left, because the controls now own the bottom of the stage. */
-  .stamp {
-    left: 8px;
-    top: 8px;
-  }
-
-  .badge {
-    right: 8px;
-    top: 8px;
-    letter-spacing: 0.06em;
-    font-weight: var(--ha-font-weight-medium, 500);
-  }
-
-  .badge.live {
-    background: var(--wtl-accent);
-  }
-
-  .badge.gap {
-    background: var(--wtl-gap);
-  }
-
-  /* Generates no box, so the blocks inside it position themselves
-     against .stage exactly as they did when there was only ever one.
-     It becomes a real element only in the narrow pair layout, and only
-     through .pair — see the container query below. */
-  .readouts {
-    display: contents;
-  }
-
-  /* Back on the bottom-right corner. It shares that edge with the centred
-     control pill, which is fine while there is room between them — the
-     container query below moves it to the top before the two can meet. */
-  .readout {
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
-    display: grid;
-    gap: 2px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: rgba(0, 0, 0, 0.6);
-    color: #fff;
-    font-variant-numeric: tabular-nums;
-    /* Taller than the picture, the readings scroll inside it instead of
-       running off the stage, where the stage's clip cut them away. The
-       cap keeps the block clear of the badge row at the top, and does
-       nothing while the readings fit. Contained, so reaching the end does
-       not scroll the dashboard behind the card. Border-box, so the caps
-       and max-width here and below include the padding; under content-box
-       the block runs 16 px past its cap, onto the pill, and 20 px past its
-       max-width. */
-    box-sizing: border-box;
-    max-block-size: calc(100% - 48px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.4) transparent;
-  }
-
-  /* The second block takes the opposite corner. Nothing else changes:
-     the block that was already there keeps the rule above untouched, so
-     adding this one cannot move it. */
-  .readout.left {
-    right: auto;
-    left: 8px;
-  }
-
-  /* Folded to the eye alone. The scrim shrinks with it — a block that
-     kept its padding would leave a dark square on the picture, which is
-     the thing folding it away was meant to clear. */
-  .readout.folded {
-    padding: 2px;
-    /* The button alone never overflows, and a scroll clip 2 px out would
-       cut its focus ring. */
-    overflow: visible;
-  }
-
-  /* Heading and fold control on one line. The heading is optional, so
-     the row is justified from the end: with no title the eye still
-     lands on the block's trailing edge instead of its leading one. */
-  .readout-head {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-bottom: 2px;
-  }
-
-  /* Opt-in heading for the readings block. Only rendered when the config
-     carries a non-empty string, so the default look is unchanged. */
-  .readout-title {
-    font-size: var(--ha-font-size-s, 12px);
-    font-weight: var(--ha-font-weight-medium, 500);
-    color: rgba(255, 255, 255, 0.95);
-    /* Takes the slack so the eye is pushed to the far edge, and keeps
-       the heading over the labels it introduces: the block is
-       right-aligned against the frame, and a heading that hugged the
-       same edge would drift away from them. */
-    flex: 1;
-    text-align: left;
-  }
-
-  /* Sized down hard from the 48px default — this sits inside an overlay
-     that is only a few rows tall, and the pill's 40px would dominate the
-     block it belongs to. 24px is the WCAG 2.5.8 minimum, and the floor.
-
-     Every icon-button size here is set twice. Home Assistant's
-     ha-icon-button moved onto ha-button, which reads
-     --ha-icon-button-size; older frontends read --mdc-icon-button-size.
-     Setting only the old one left every button at the new 48px default.
-
-     Quiet until wanted: it matches .readout-name's weight so it reads as
-     part of the block's furniture rather than competing with the values,
-     and comes up to full white on hover and focus like the rows do. */
-  .readout-fold {
-    flex: none;
-    color: rgba(255, 255, 255, 0.75);
-    --ha-icon-button-size: 24px;
-    --mdc-icon-button-size: 24px;
-    --ha-icon-button-padding-inline: 0;
-    --mdc-icon-size: 16px;
-  }
-
-  /* Overhangs the heading row instead of setting its height. The 24px
-     target is what WCAG asks for, not what the row needs: left to size
-     the row it made the heading twice as tall as a reading. The negative
-     margin stays inside the block's own padding, so nothing it overlaps
-     is another control. A folded block is the button alone and keeps
-     its full size. */
-  .readout-head .readout-fold {
-    margin-block: -4px;
-    margin-inline-end: -6px;
-  }
-
-  /* :focus-within, not :focus-visible. ha-icon-button puts outline:none
-     on its host and keeps focus on the button inside its shadow root, so
-     a :focus-visible rule aimed at the host never matches. The ring
-     itself comes from mwc-icon-button either way — this is only the
-     colour coming up to meet the hover state. */
-  .readout-fold:hover,
-  .readout-fold:focus-within {
-    color: #fff;
-  }
-
-  .readout-row {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    cursor: pointer;
-    border-radius: 4px;
-    font-size: var(--ha-font-size-s, 12px);
-    /* Pinned so the icon has a known box to be centred against. With an
-       inherited line-height the row's height varies with the theme, and
-       a centred icon drifts off the text by however much it differs. */
-    line-height: 1.25;
-    /* In readings that scroll, focus brings the row in to this margin
-       rather than flush with the edge, so its 3 px ring (below) stays
-       inside the scroller's clip. */
-    scroll-margin-block: 4px;
-  }
-
-  /* display is explicit because a custom element is inline by default,
-     and width/height on an inline box are ignored — the icon then sized
-     itself from --mdc-icon-size alone and sat on the text baseline
-     rather than beside it.
-
-     The row is baseline-aligned for the text, so the icon opts out with
-     align-self and centres on the line box instead. At 1.25 line-height
-     the box is 1.25em and the icon 1.05em, putting its centre 0.625em
-     down; the text's optical centre (baseline at ~1.03em, cap height
-     ~0.7em) lands at ~0.68em. Close enough to read as aligned, and it
-     holds at any font size because every term is in em. */
-  .readout-icon {
-    display: block;
-    --mdc-icon-size: 1.05em;
-    width: 1.05em;
-    height: 1.05em;
-    flex: none;
-    align-self: center;
-    /* Optical nudge, not geometry. Centring on the line box is correct to
-       within half a pixel, but the row's cross size is set by the text's
-       descenders, which sit lower than anything in an MDI glyph — so a
-       mathematically centred icon still reads slightly low. Bottom margin
-       lifts a centre-aligned item by half its value. */
-    margin-bottom: 0.16em;
-  }
-
-  .readout-name {
-    color: rgba(255, 255, 255, 0.75);
-  }
-
-  .readout-value {
-    margin-left: auto;
-    font-weight: var(--ha-font-weight-medium, 500);
-  }
-
-  .readout-row.stale .readout-value {
-    opacity: 0.55;
-  }
-
-  /* Outset here, unlike the layers: the readout sits inside the stage
-     with room around it, so the ring reads better outside the text than
-     cutting through it. */
-  .readout-row:focus-visible {
-    outline: 2px solid var(--wtl-accent);
-    outline-offset: 1px;
-  }
-
-  .readout-row:hover .readout-name {
-    color: #fff;
-  }
-
-  .spark-wrap {
-    margin: 2px 0 4px;
-    color: rgba(255, 255, 255, 0.7);
-  }
-
-  .spark {
-    display: block;
-    width: 100%;
-    height: 34px;
-  }
-
-  /* Night behind the line. Deliberately faint: it is context for the
-     reading, not a series of its own, and it has to stay readable over
-     an arbitrary photograph in both a bright frame and a dark one.
-     currentColor picks up .spark-wrap's white, so it darkens nothing —
-     it lifts the night, which is the only direction that works on a
-     scrim that is already black. */
-  .spark-night {
-    fill: currentColor;
-    opacity: 0.12;
-  }
-
-  /* The chart's units. Lives in HTML rather than inside the SVG because
-     the SVG is preserveAspectRatio="none" — an in-chart <text> would be
-     stretched horizontally by whatever width the block happens to be, and
-     that width is content-driven in the corner layout and near
-     full-bleed in the stacked one.
-
-     Ends pushed apart: how far it moved reads against the chart's
-     vertical extent, how long over reads against its horizontal one, so
-     each label sits on the axis it describes. */
-  .spark-scale {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 1px;
-    font-size: var(--ha-font-size-xs, 10px);
-    line-height: 1.2;
-    color: rgba(255, 255, 255, 0.6);
-    white-space: nowrap;
-  }
-
-  .readout-at {
-    font-size: var(--ha-font-size-xs, 10px);
-    color: rgba(255, 255, 255, 0.6);
-  }
-
-  /* --- controls ---------------------------------------------------- */
-
-  /* A pill over the frame instead of a bar under it. Removing the row
-     from the flow is most of the height this card saves, and the
-     controls belong to the picture anyway. Same dark scrim as the other
-     stage overlays so it stays legible over any frame. */
-  .controls {
-    position: absolute;
-    left: 50%;
-    bottom: 8px;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px 6px;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.6);
-    color: #fff;
-    /* Smaller than the 48px default so the pill stays slim, still well
-       over the 24px WCAG 2.5.8 minimum target. */
-    --ha-icon-button-size: 40px;
-    --mdc-icon-button-size: 40px;
-    --mdc-icon-size: 20px;
-  }
-
-  /* The one control people reach for without looking, so it carries the
-     extra weight. Size is the whole signal — no accent colour, which
-     would compete with the LIVE badge for the eye. */
-  .controls .play {
-    --ha-icon-button-size: 46px;
-    --mdc-icon-button-size: 46px;
-    --mdc-icon-size: 26px;
-  }
-
-  /* Divides transport from the controls that are not transport. A hairline
-     rather than a gap: the gap alone reads as a rendering accident at this
-     size, and the eye needs the group boundary to be deliberate. */
-  .sep {
-    width: 1px;
-    height: 18px;
-    margin: 0 5px;
-    background: rgba(255, 255, 255, 0.28);
-  }
-
-  .speed {
-    min-width: 40px;
-    min-block-size: 36px;
-    padding: 6px 8px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-  }
-
-  .speed:hover {
-    background: rgba(255, 255, 255, 0.18);
-  }
-
-  .speed:focus-visible {
-    outline: 2px solid var(--wtl-accent);
-    outline-offset: 2px;
-  }
-
-  /* Below 320 px the full pill (six 40 px controls and the 46 px play
-     button) would run past the stage's edges. The step buttons go first:
-     the scrubber and the arrow keys still step one frame, and what stays
-     keeps a 36 px target, the play button 40 px. Measured against the
-     stage, which is the pill's containing block, not the card. */
-  @container wtl-stage (inline-size < 320px) {
-    .controls {
-      gap: 0;
-      padding: 2px 4px;
-      --ha-icon-button-size: 36px;
-      --mdc-icon-button-size: 36px;
-      --mdc-icon-size: 18px;
-    }
-
-    .controls .step {
-      display: none;
-    }
-
-    .controls .play {
-      --ha-icon-button-size: 40px;
-      --mdc-icon-button-size: 40px;
-      --mdc-icon-size: 22px;
-    }
-
-    .speed {
-      min-width: 36px;
-      padding: 6px 4px;
-    }
-  }
-
-  /* --- name ------------------------------------------------------- */
-
-  /* The card's title or the camera's name, one line above the picture.
-     Not the ha-card header: its large type wrapped a two-word name over
-     two lines on a phone and cost the picture a row. */
-  .name {
-    padding: 6px 12px;
-    overflow: hidden;
-    color: var(--wtl-text);
-    font-weight: 500;
-    line-height: 1.3;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .name.small {
-    font-size: var(--ha-font-size-m, 14px);
-  }
-
-  .name.medium {
-    font-size: var(--ha-font-size-l, 16px);
-  }
-
-  .name.large {
-    font-size: var(--ha-font-size-xl, 20px);
-  }
-
-  /* --- day timeline ---------------------------------------------- */
-
-  /* Two rows under the picture instead of the pill over it: the day with
-     the buttons that are not transport, then transport and the scrubber.
-     On the card surface, so theme colours rather than the stage's white
-     on black. Wraps rather than overflows: on a narrow card the buttons
-     drop under the date instead of pushing the row past the edge. */
-  .dayrow,
-  .timerow {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding: 0 6px;
-    color: var(--wtl-text);
-    --ha-icon-button-size: 40px;
-    --mdc-icon-button-size: 40px;
-    --mdc-icon-size: 22px;
-  }
-
-  .dayrow {
-    flex-wrap: wrap;
-    padding-top: 6px;
-    /* Slimmer than the transport: a phone in portrait has to fit the
-       date and all four buttons on one line. Still over the 24 px
-       WCAG 2.5.8 minimum. */
-    --ha-icon-button-size: 36px;
-    --mdc-icon-button-size: 36px;
-    --mdc-icon-size: 20px;
-  }
-
-  .grow {
-    flex: 1;
-  }
-
-  /* The native picker: a calendar on every phone for free, and the
-     keyboard and screen reader handling that comes with it. */
-  .day-picker {
-    block-size: 32px;
-    box-sizing: border-box;
-    padding: 0 6px;
-    border: 1px solid var(--wtl-divider);
-    border-radius: 8px;
-    background: var(--wtl-surface);
-    color: var(--wtl-text);
-    font: inherit;
-    font-size: var(--ha-font-size-m, 14px);
-  }
-
-  .day-picker:focus-visible,
-  .now:focus-visible {
-    outline: 2px solid var(--wtl-accent);
-    outline-offset: 2px;
-  }
-
-  /* On the card surface the speed button needs the border the pill's
-     scrim gave it for free. */
-  .dayrow .speed {
-    min-block-size: 32px;
-    border: 1px solid var(--wtl-divider);
-    border-radius: 8px;
-  }
-
-  .dayrow .speed:hover {
-    background: var(--secondary-background-color, rgba(0, 0, 0, 0.06));
-  }
-
-  /* Back to the live edge. Filled while the picture is live, so the
-     button doubles as the answer to "am I looking at now?". */
-  .now {
-    min-block-size: 32px;
-    padding: 0 10px;
-    border: 1px solid var(--wtl-divider);
-    border-radius: 8px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-size: var(--ha-font-size-s, 12px);
-    font-weight: 500;
-    text-transform: uppercase;
-    cursor: pointer;
-  }
-
-  /* Lit while the playback repeats, the way .now is lit while live. */
-  .loop.on {
-    color: var(--wtl-accent);
-  }
-
-  .now.on {
-    border-color: var(--wtl-accent);
-    background: var(--wtl-accent);
-    color: var(--text-primary-color, #fff);
-  }
-
-  .timerow .play {
-    --ha-icon-button-size: 44px;
-    --mdc-icon-button-size: 44px;
-    --mdc-icon-size: 28px;
-  }
-
-  /* The scrubber takes what the buttons leave. min-inline-size 0, or the
-     flex item keeps its content's width and the clock is pushed off. */
-  .timerow .timeline {
-    flex: 1;
-    min-inline-size: 0;
-    margin: 4px 6px;
-  }
-
-  /* The end padding keeps the time off the card's edge on a phone,
-     where the row's own padding shrinks to 2px. */
-  .clock {
-    min-inline-size: 3em;
-    padding-inline-end: 6px;
-    text-align: end;
-    font-size: var(--ha-font-size-m, 14px);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* A narrow phone: the date and the buttons tighten up, and below
-     300 px the step buttons go, as on the pill; the scrubber and the
-     arrow keys still step one frame. */
-  @container wtl-card (inline-size < 380px) {
-    .dayrow,
-    .timerow {
-      padding: 0 2px;
-      gap: 0;
-    }
-
-    .dayrow {
-      padding-top: 6px;
-    }
-
-    .day-picker {
-      padding: 0 2px;
-      font-size: var(--ha-font-size-s, 12px);
-    }
-
-    .now {
-      padding: 0 6px;
-    }
-
-    .dayrow .speed {
-      min-width: 34px;
-      padding: 0 4px;
-    }
-  }
-
-  @container wtl-card (inline-size < 300px) {
-    .timerow .step {
-      display: none;
-    }
-  }
-
-  /* --- exported video ---------------------------------------------- */
-
-  /* Over everything on the stage, the controls included. Last in DOM
-     order, so it paints on top without a z-index of its own (see
-     .layers). Black like the stage, so a video cropped to another shape
-     letterboxes into the same frame. */
-  .player {
-    position: absolute;
-    inset: 0;
-    background: #000;
-  }
-
-  .player video {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-
-  /* The badges' corner and scrim. Top right, where the video's own
-     controls never sit. */
-  .player-close {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.6);
-    color: #fff;
-    --ha-icon-button-size: 40px;
-    --mdc-icon-button-size: 40px;
-    --mdc-icon-size: 20px;
-  }
-
-  /* --- scrubber ---------------------------------------------------- */
-
-  /* Dates, bar and clock times as one block. The bands are in normal
-     flow and the marks live inside the track, so all three are keyed off
-     the same percentage and cannot drift apart. */
-  /* The top margin is load-bearing: the date band is the first thing
-     under the frame, and with no gap the labels read as part of the
-     picture rather than as the timeline's heading. */
-  .timeline {
-    margin: 12px 12px 8px;
-  }
-
-  .band {
-    position: relative;
-    height: 12px;
-  }
-
-  .band.dates {
-    margin-bottom: 1px;
-  }
-
-  .band.times {
-    margin-top: 1px;
-  }
-
-  .track {
-    position: relative;
-    height: 40px; /* WCAG 2.5.8 target size, kept even though the bar is thin */
-  }
-
-  /* Behind the bar, not beside it. Paint order is DOM order — the marks
-     render before the rail — because a z-index here would re-enter the
-     stacking competition .layers exists to contain. */
-  /* Night behind the scrubber, in the same faint-band language the charts
-     use — learned once, read in both places. First child of .track, so
-     paint order puts it under the marks, the rail and the fill without
-     anyone reaching for z-index.
-
-     Deliberately not a curve of solar elevation. A sine would be prettier
-     and would say less: the scrubber is a control, and what it owes the
-     viewer is which stretches of the archive are dark frames not worth
-     scrubbing to. Elevation is not that, and a ripple through a bar that
-     already carries day ticks, gap runs and a fill would read as texture
-     rather than as information. */
-  .nights {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-
-  /* currentColor, not a fixed tone: unlike the overlay bands this sits on
-     the card surface, which follows the Home Assistant theme and may be
-     light. Tying it to the text colour means night darkens a light theme
-     and lifts a dark one, which is the only direction that works on
-     each. Fainter than the chart's for the same reason — there is no
-     black scrim here to compete with. */
-  .night {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    background: currentColor;
-    opacity: 0.07;
-  }
-
-  /* The stretch of the timeline an export would cover. The same idiom
-     as the night bands — a tinted span behind the bar, placed by DOM
-     order rather than z-index — but in the accent colour and far
-     stronger: night is context, this is a selection the user made and
-     has to be able to see while dragging the playhead to its other end. */
-  .export-band {
-    position: absolute;
-    top: 50%;
-    height: 20px;
-    /* A one-frame selection still has to be findable on the bar. */
-    min-width: 3px;
-    transform: translateY(-50%);
-    border-radius: 3px;
-    background: var(--wtl-accent);
-    opacity: 0.25;
-    pointer-events: none;
-  }
-
-  /* Grips on the band's ends. After the scrubber's input in the DOM, so
-     they paint over it and take the pointer from it; the band between
-     them stays inert, so a press inside the range still scrubs. */
-  .export-handle {
-    position: absolute;
-    top: 50%;
-    width: 10px;
-    height: 24px;
-    transform: translate(-50%, -50%);
-    box-sizing: border-box;
-    border: 2px solid var(--wtl-surface);
-    border-radius: 4px;
-    background: var(--wtl-accent);
-    cursor: ew-resize;
-    touch-action: none;
-  }
-
-  /* A 24 x 40 target for a finger, around a grip drawn narrower so it
-     does not hide the frames it sits on. */
-  .export-handle::before {
-    content: "";
-    position: absolute;
-    inset: -8px -7px;
-  }
-
-  .marks {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-
-  /* Centred on the rail so each mark reads as a tick the bar runs
-     through, showing equally above and below it.
-
-     The marks carry their own colour, deliberately not the rail's. Both
-     were --wtl-divider, which is the token for "barely there" — so the
-     scale dissolved into the bar it sits behind and read as hidden
-     rather than quiet.
-
-     Weight is graded rather than uniform, because the hierarchy is the
-     information: minor ticks say the scale is continuous, day boundaries
-     are what you actually navigate by, month starts are the rarest and
-     strongest. Only 6px of a minor tick clears the 6px rail, so the
-     contrast has to do the work the length cannot. */
-  .mark {
-    position: absolute;
-    top: 50%;
-    width: 1px;
-    height: 18px;
-    transform: translate(-50%, -50%);
-    background: var(--wtl-muted);
-    opacity: 0.5;
-  }
-
-  .mark.day {
-    height: 26px;
-    background: var(--wtl-text);
-    opacity: 0.85;
-  }
-
-  .mark.month {
-    height: 34px;
-    width: 2px;
-    background: var(--wtl-text);
-    opacity: 1;
-  }
-
-  .rail,
-  .fill,
-  .gap-run {
-    position: absolute;
-    top: 50%;
-    height: 6px;
-    transform: translateY(-50%);
-    border-radius: 3px;
-    pointer-events: none;
-  }
-
-  .rail {
-    left: 0;
-    right: 0;
-    background: var(--wtl-divider);
-  }
-
-  .fill {
-    left: 0;
-    background: var(--wtl-accent);
-    opacity: 0.65;
-  }
-
-  .gap-run {
-    background: repeating-linear-gradient(
-      45deg,
-      var(--wtl-gap) 0 3px,
-      transparent 3px 6px
-    );
-    opacity: 0.8;
-  }
-
-  input[type="range"] {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    background: transparent;
-    appearance: none;
-    cursor: pointer;
-  }
-
-  input[type="range"]:focus-visible {
-    outline: 2px solid var(--wtl-accent);
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-
-  input[type="range"]::-webkit-slider-thumb {
-    appearance: none;
-    width: 16px;
-    height: 16px;
-    border: 2px solid var(--wtl-surface);
-    border-radius: 50%;
-    background: var(--wtl-accent);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  }
-
-  input[type="range"]::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
-    border: 2px solid var(--wtl-surface);
-    border-radius: 50%;
-    background: var(--wtl-accent);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  }
-
-  /* --- ruler labels ------------------------------------------------ */
-
-  /* Two bands, dates above the bar and clock times below, so the label
-     families never have to be thinned against each other — each only
-     collides with its own kind. Dates go on top because a day boundary
-     is the coarser unit: the eye reads them as headings over the scale.
-
-     line-height is pinned rather than inherited. The bands are fixed
-     height, so a label's box height has to be known here; inheriting
-     HA's 1.5 made the date box 17px tall in a 12px band and it spilled
-     into the marks below. */
-  .lab {
-    position: absolute;
-    left: 0;
-    transform: translateX(-50%);
-    font-size: var(--ha-font-size-xs, 10px);
-    line-height: 1;
-    color: var(--wtl-muted);
-    white-space: nowrap;
-    pointer-events: none;
-  }
-
-  .lab.time {
-    top: 0;
-    /* Clock digits must not shuffle the label's centre as they change. */
-    font-variant-numeric: tabular-nums;
-    opacity: 0.7;
-  }
-
-  /* Slightly stronger than the clock row: it is the heading, and it
-     appears far less often, so it can afford the weight without turning
-     the timeline into noise. */
-  .lab.date {
-    bottom: 0;
-    font-weight: 500;
-    color: var(--wtl-text);
-  }
-
-  /* --- video export ------------------------------------------------ */
-
-  /* Under the timeline, in normal flow. Deliberately not a button on the
-     control pill: the pill's width is what the narrow-layout breakpoints
-     above are derived from, and export is a once-in-a-while action that
-     does not belong among the transport controls anyway.
-
-     Every control here is a native element. Home Assistant's own
-     (ha-button, ha-switch, ha-select) are loaded lazily by whichever
-     core panel needs them first, so in a card they may or may not be
-     registered — and an unregistered custom element renders as nothing
-     at all, with no error. */
-  .export {
-    margin: 0 12px 10px;
-    font-size: var(--ha-font-size-s, 12px);
-  }
-
-  /* The missing-entity alert: under the stage it sits flush against the
-     timeline's own top margin; alone in the card it needs the bottom too. */
-  .warning {
-    padding: 12px 12px 0;
-  }
-  .warning:last-child {
-    padding-bottom: 12px;
-  }
-
-  .export button,
-  .export-download,
-  .export-watch {
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .export button:focus-visible,
-  .export-download:focus-visible,
-  .export-watch:focus-visible,
-  .export-browse:focus-visible,
-  .export-check input:focus-visible {
-    outline: 2px solid var(--wtl-accent);
-    outline-offset: 2px;
-  }
-
-  .export-panel {
-    display: grid;
-    /* minmax(0, …), not the implicit auto track: auto can't shrink below
-       the widest row's min-content, and the size slider's is wider than a
-       six-column cell, which would push every row past the panel's edge.
-       Capped, each row wraps inside the panel instead. */
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    margin-top: 4px;
-    padding: 12px;
-    border: 1px solid var(--wtl-divider);
-    border-radius: 8px;
-    color: var(--wtl-text);
-  }
-
-  /* From and To side by side while there is room, stacked when not. */
-  .export-ends {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 10px 16px;
-  }
-
-  .export-end {
-    display: grid;
-    gap: 4px;
-    justify-items: start;
-  }
-
-  .export-label {
-    color: var(--wtl-muted);
-  }
-
-  /* Digits must not shift width as the range is moved. */
-  .export-stamp {
-    font-size: var(--ha-font-size-m, 14px);
-    font-weight: var(--ha-font-weight-medium, 500);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .export-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 8px;
-  }
-
-  .export-chip {
-    min-height: 28px;
-    padding: 4px 10px;
-    border: 1px solid var(--wtl-divider);
-    border-radius: 999px;
-    background: none;
-    color: inherit;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .export-chip:hover {
-    border-color: var(--wtl-muted);
-  }
-
-  /* The chosen frame rate. Border and tint, not colour alone, so it
-     still reads as selected in forced-colours and to anyone who cannot
-     tell the accent from the divider. */
-  .export-chip[aria-pressed="true"] {
-    border-color: var(--wtl-accent);
-    border-width: 2px;
-    padding: 3px 9px;
-    font-weight: var(--ha-font-weight-medium, 500);
-  }
-
-  .export-check {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 28px;
-    cursor: pointer;
-  }
-
-  .export-check input {
-    width: 16px;
-    height: 16px;
-    margin: 0;
-    accent-color: var(--wtl-accent);
-  }
-
-  .export-summary {
-    color: var(--wtl-muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Indented under its checkbox, so the size reads as belonging to it. */
-  .export-size {
-    display: inline-flex;
-    /* The slider and its value drop to a second line where the row is
-       narrower than the three of them (a six-column cell). */
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-left: 8px;
-  }
-
-  /* Undoes the scrubber's rules, which style every range input in the
-     card: that one is stretched invisibly over the timeline track and
-     draws its own thumb. This one is an ordinary slider in a row. */
-  .export-size input[type="range"] {
-    position: static;
-    inset: auto;
-    width: 140px;
-    height: auto;
-    margin: 0;
-    background: none;
-    appearance: auto;
-    accent-color: var(--wtl-accent);
-  }
-
-  /* Fixed width, so the slider does not jump as the number grows a digit. */
-  .export-size-value {
-    min-width: 11ch;
-    color: var(--wtl-muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* The folder is for finding and tidying up old exports, so it is always
-     there — but quiet, and free to break anywhere in a long path. The
-     link gets a line of its own, so a narrow card never splits it. */
-  .export-folder {
-    display: grid;
-    gap: 4px;
-    justify-items: start;
-    color: var(--wtl-muted);
-    overflow-wrap: anywhere;
-  }
-
-  /* A text link, not a button: it leaves the card for another panel, and
-     a second filled control here would compete with the export itself. */
-  .export-browse {
-    color: var(--wtl-accent);
-    white-space: nowrap;
-  }
-
-  .export-hint {
-    margin: -6px 0 0;
-    color: var(--wtl-muted);
-    line-height: 1.45;
-  }
-
-  .export-format {
-    display: grid;
-    gap: 8px;
-  }
-
-  .export-format .export-hint {
-    margin: 0;
-  }
-
-  .export-tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
-    gap: 8px;
-  }
-
-  /* Larger than the chips: the format decides the shape of everything
-     else, and the icon is the quickest way to read which one is which. */
-  .export-tile {
-    display: grid;
-    justify-items: center;
-    gap: 2px;
-    min-height: 64px;
-    padding: 8px 4px;
-    border: 1px solid var(--wtl-divider);
-    border-radius: 10px;
-    background: none;
-    color: inherit;
-    --mdc-icon-size: 22px;
-  }
-
-  .export-tile:hover {
-    border-color: var(--wtl-muted);
-  }
-
-  .export-tile[aria-pressed="true"] {
-    border: 2px solid var(--wtl-accent);
-    padding: 7px 3px;
-    font-weight: var(--ha-font-weight-medium, 500);
-  }
-
-  .export-tile:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-
-  .export-ratio {
-    min-height: 1.2em;
-    color: var(--wtl-muted);
-    font-size: var(--ha-font-size-xs, 10px);
-    font-weight: normal;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .export-crop {
-    display: grid;
-    grid-template-columns: auto minmax(100px, 1fr) auto;
-    align-items: center;
-    gap: 4px 10px;
-  }
-
-  .export-crop input[type="range"] {
-    position: static;
-    inset: auto;
-    width: 100%;
-    height: auto;
-    margin: 0;
-    background: none;
-    appearance: auto;
-    accent-color: var(--wtl-accent);
-  }
-
-  .export-crop-ends {
-    grid-column: 2;
-    display: flex;
-    justify-content: space-between;
-    color: var(--wtl-muted);
-    font-size: var(--ha-font-size-xs, 10px);
-  }
-
-  .export-note {
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
-    margin: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--wtl-accent);
-    border-radius: 8px;
-    line-height: 1.45;
-    --mdc-icon-size: 18px;
-  }
-
-  .export-note ha-icon {
-    flex: none;
-    color: var(--wtl-accent);
-  }
-
-  .export-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    margin: 0;
-  }
-
-  .export-stats div {
-    display: grid;
-    gap: 2px;
-  }
-
-  .export-stats dt {
-    color: var(--wtl-muted);
-  }
-
-  .export-stats dd {
-    margin: 0;
-    font-size: var(--ha-font-size-m, 14px);
-    font-weight: var(--ha-font-weight-medium, 500);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .export-warning {
-    margin: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--wtl-gap);
-    border-radius: 8px;
-    color: var(--wtl-gap);
-    line-height: 1.45;
-  }
-
-  .export-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  /* Download stays the filled one; watching is the lighter errand. */
-  .export-watch {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 6px 18px;
-    border: 1px solid var(--wtl-accent);
-    border-radius: 999px;
-    background: none;
-    color: var(--wtl-accent);
-    font-weight: var(--ha-font-weight-medium, 500);
-    text-decoration: none;
-    --mdc-icon-size: 18px;
-  }
-
-  .export-go,
-  .export-download {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 6px 18px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--wtl-accent);
-    color: var(--text-primary-color, #fff);
-    font-weight: var(--ha-font-weight-medium, 500);
-    text-decoration: none;
-    --mdc-icon-size: 18px;
-  }
-
-  /* While an export runs the form is locked, and has to look it:
-     a control that ignores a press without saying why reads as a
-     broken card. */
-  .export-go:disabled,
-  .export-chip:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-
-  .export-chip:disabled:hover {
-    border-color: var(--wtl-divider);
-  }
-
-  .export-status {
-    display: grid;
-    gap: 8px;
-    justify-items: start;
-  }
-
-  .export-status .detail {
-    color: var(--wtl-muted);
-    overflow-wrap: anywhere;
-  }
-
-  .export-error {
-    color: var(--wtl-gap);
-  }
-
-  .export-progress {
-    width: 100%;
-    height: 6px;
-    border-radius: 3px;
-    background: var(--wtl-divider);
-    overflow: hidden;
-  }
-
-  .export-progress span {
-    display: block;
-    height: 100%;
-    background: var(--wtl-accent);
-  }
-
-  /* --- editor ------------------------------------------------------ */
-
-  /* The editor is laid out by HA's own pieces — ha-form and
-     ha-expansion-panel — and these rules only space them. Nothing here
-     sets a colour HA's theme does not already own. */
-  .ed {
-    display: grid;
-    gap: 16px;
-  }
-
-  .ed-groups {
-    display: grid;
-    gap: 8px;
-  }
-
-  .ed-body {
-    display: grid;
-    gap: 12px;
-    padding: 4px 0 8px;
-  }
-
-  .ed-hint {
-    margin: 0;
-    color: var(--secondary-text-color);
-    font-size: var(--ha-font-size-s, 12px);
-    line-height: 1.45;
-  }
-
-  /* The readings as one list in one outline, rows divided by a rule —
-     the shape of HA's own entity lists, and quieter than a box per row. */
-  .ed-rows {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border: 1px solid var(--divider-color);
-    border-radius: var(--ha-border-radius-md, 8px);
-    overflow: hidden;
-  }
-
-  .ed-row + .ed-row {
-    border-top: 1px solid var(--divider-color);
-  }
-
-  .ed-row-head {
-    display: flex;
-    align-items: center;
-    gap: 0;
-    padding-inline-end: 4px;
-    color: var(--secondary-text-color);
-  }
-
-  /* The whole name area opens the row: a big target, a real button. */
-  .ed-row-main {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    min-height: 56px;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 8px 8px 12px;
-    border: 0;
-    background: none;
-    color: var(--primary-text-color);
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-  }
-
-  .ed-row-main:hover {
-    background: color-mix(in srgb, var(--primary-color) 6%, transparent);
-  }
-
-  .ed-row-main:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: -2px;
-  }
-
-  .ed-row-titles {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .ed-row-name {
-    font-weight: var(--ha-font-weight-medium, 500);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .ed-row-summary {
-    color: var(--secondary-text-color);
-    font-size: var(--ha-font-size-s, 12px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .ed-chevron {
-    flex: none;
-    color: var(--secondary-text-color);
-  }
-
-  .ed-row.open .ed-chevron {
-    transform: rotate(180deg);
-  }
-
-  .ed-row-body {
-    display: grid;
-    gap: 12px;
-    padding: 4px 12px 12px;
-  }
-
-  /* A reading's colour, so the list can be matched to the overlay. */
-  .ed-dot {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    box-shadow: 0 0 0 1px var(--divider-color);
-  }
-
-  .ed-color {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .swatch {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    cursor: pointer;
-  }
-
-  .swatch input[type="color"] {
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid var(--divider-color);
-    border-radius: 50%;
-    background: none;
-    cursor: pointer;
-  }
-
-  .swatch input[type="color"]::-webkit-color-swatch-wrapper {
-    padding: 4px;
-  }
-
-  .swatch input[type="color"]::-webkit-color-swatch {
-    border: 0;
-    border-radius: 50%;
-  }
-
-  .swatch input[type="color"]::-moz-color-swatch {
-    border: 0;
-    border-radius: 50%;
-  }
-
-  .swatch input[type="color"]:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-  }
-
-  .ed-color-text {
-    display: grid;
-    gap: 2px;
-  }
-
-  .ed-fallback {
-    display: grid;
-    gap: 8px;
-  }
-
-  .ed-fallback h4 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    font-weight: var(--ha-font-weight-medium, 500);
-  }
-
-  /* --- responsive -------------------------------------------------- */
-
-  /* Two blocks run out of room sooner than one, so the pair gets its own
-     breakpoint rather than inheriting the number below.
-
-     Re-derived rather than reused: the pill is centred at ~212px, so its
-     left edge sits at W/2 - 106. The left-hand block starts 8px in and a
-     three-sensor block runs ~230px, putting its right edge at ~238. Those
-     meet at W ≈ 688 — the single block's 620 would let the pair overlap
-     the pill for most of a phone's width.
-
-     Stacked rather than side by side, because below this width there is
-     no arrangement of two blocks along the bottom edge that clears the
-     centred pill at all. */
-  @container wtl-card (max-width: 700px) {
-    /* The wrapper becomes a box only here. Every declaration in this
-       block is scoped to .pair, which is what keeps a single block on
-       exactly the layout it had before the second one existed. */
-    .readouts.pair {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      right: 8px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      /* The stack is the one scroller here, stopping above the control
-         pill (a 46 px play button in 2 px of padding, 8 px off the
-         bottom) with a gap. */
-      max-block-size: calc(100% - 74px);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(255, 255, 255, 0.4) transparent;
-    }
-
-    /* Back into normal flow so the column can stack them. The corner pins
-       are inert on a static box, but the centring transform below is not
-       — left unset it would drag both blocks half their width off centre.
-       Uncapped, so a block never scrolls inside the scrolling stack. */
-    .readouts.pair .readout {
-      position: static;
-      transform: none;
-      max-width: 100%;
-      max-block-size: none;
-      overflow: visible;
-    }
-
-    /* Moved below the right-hand block, against DOM order. That block was
-       there first, and is the one a single-block card would have shown on
-       its own. By order, not column-reverse: a column-reverse scroller
-       starts scrolled to its end, which would hide the top block. */
-    .readouts.pair .readout.left {
-      order: 1;
-    }
-
-  }
-
-  /* Breakpoint set by the collision, not by a round number.
-
-     The control pill is centred and the readout is right-aligned, so the
-     two close on each other as the card narrows. The pill is ~212px, and
-     a three-sensor readout runs ~230px, which puts the meeting point just
-     past 600px — hence 620px, with a little margin because the readout's
-     width follows its content. Below that the readout moves to the top
-     row, between the timestamp and the badge, and below them on the
-     narrowest stages (the wtl-stage query further down). */
-  @container wtl-card (max-width: 620px) {
-    /* Cleared explicitly: the base rule pins the bottom-right corner, and
-       an unset side would leave the box anchored to both. */
-    .readout {
-      right: auto;
-      bottom: auto;
-      /* Same top edge as the timestamp and the badge, down to a 480 px
-         stage, so the three overlays read as one row across the top of
-         the frame instead of three boxes at unrelated heights. Kept in step with .stamp and
-         .badge by a test rather than by memory. */
-      top: 8px;
-      left: 50%;
-      transform: translateX(-50%);
-      max-width: calc(100% - 16px);
-      /* Top-anchored now, so the cap stops it above the control pill
-         instead (see .readouts.pair). */
-      max-block-size: calc(100% - 74px);
-    }
-
-    /* A card configured with only the left block still gets one centred
-       block up here. Without this its edge pin outranks the centring
-       above — more specific — and it would sit at left: 8px while the
-       transform pulled it half its own width off the frame. */
-    .readout.left {
-      left: 50%;
-    }
-
-  }
-
-  /* Below this the timestamp, the readout and the badge no longer fit on
-     one row. The stamp ends ~112 px into the stage (8 px offset, ~104 px
-     wide) and a typical block is ~230 px, so a centred block keeps 6 px
-     clear of it only on a stage of 2 x (112 + 6 + 115) = 466 px or more;
-     at 380 px, a phone's section, it would cover the end of the time.
-     Measured on the stage, which is what the overlays sit in. The block
-     drops below the row instead: the pills end ~34 px down (8 px offset,
-     4 px padding each side, an ~18 px line), so 40 px leaves a gap. The
-     cap grows by the 32 px the top moved, so the block still stops above
-     the control pill. In the pair layout the stack moves; the blocks
-     inside it are static and ignore the top. */
-  @container wtl-stage (inline-size < 480px) {
-    .readout,
-    .readouts.pair {
-      top: 40px;
-      max-block-size: calc(100% - 106px);
-    }
-  }
-
-  /* prefers-reduced-motion is handled entirely in TypeScript, not here.
-
-     The frame fade's transition is an inline style, and inline beats a
-     stylesheet rule regardless of the media query, so a rule in this
-     file would look correct and do nothing. fadeDurationMs() returns 0
-     instead, and startAutoplayIfRequested() refuses to start playback,
-     both via prefersReducedMotion(). */
-
-  @media (forced-colors: active) {
-    .fill,
-    .gap-run,
-    .export-band,
-    .export-handle,
-    .crop-window,
-    .export-progress span {
-      forced-color-adjust: none;
-    }
-  }
-`,z=[1,2,4,8,16,32,64],B={autoplay:!1,speed:32,show_dayticks:!0,show_graph:!0,show_sun:!1,graph_hours:24,deflicker:50,show_export:!0,title_size:`small`,show_name:!0,day_timeline:!0,loop:!0,tap_fullscreen:!0},Le={decimals:1,show_icon:!1,graph:!1},Re=e=>e==null||e===``;function ze(e,t){let n={};for(let[t,r]of Object.entries(e))Re(r)||(n[t]=r);for(let[e,r]of Object.entries(t))e in n||(n[e]=r);return n}function Be(e,t){let n={...t},r={};for(let[t,i]of Object.entries(e))Re(i)||t in n&&n[t]===i||(r[t]=i);return r}function V(e){return ze(e,B)}function Ve(e){let t=e.graph_hours??B.graph_hours,n=Be(e,B);for(let r of[`entities`,`entities_left`]){let i=e[r];i!==void 0&&(i.length===0?delete n[r]:n[r]=i.map(e=>Ue(e,t)))}let{type:r,...i}=n;return{type:r,...i}}function He(e,t){return ze(e,{...Le,graph_hours:t})}function Ue(e,t){let{entity:n,...r}=Be(e,{...Le,graph_hours:t});return{entity:e.entity??``,...r}}function We(e,t){return e.graph_hours??t.graph_hours}var Ge=[{name:`camera_entity`,required:!0,selector:{entity:{filter:{domain:`camera`,integration:`webcam_timelapse`}}}},{name:`title`,selector:{text:{}}},{name:`title_size`,selector:{select:{mode:`dropdown`,options:[`small`,`medium`,`large`].map(e=>({value:e,label:`editor.sizes.${e}`}))}}},{name:`show_name`,selector:{boolean:{}}}],Ke=[{id:`right`,icon:`mdi:dock-right`},{id:`left`,icon:`mdi:dock-left`},{id:`graphs`,icon:`mdi:chart-line`},{id:`timeline`,icon:`mdi:timeline-clock-outline`},{id:`playback`,icon:`mdi:play-circle-outline`}],qe={graphs:[{name:`show_graph`,selector:{boolean:{}}},{name:`graph_hours`,selector:{number:{min:1,max:336,mode:`slider`,unit_of_measurement:`h`}},visible:e=>e.show_graph}],timeline:[{name:`day_timeline`,selector:{boolean:{}}},{name:`show_dayticks`,selector:{boolean:{}}},{name:`show_sun`,selector:{boolean:{}}}],playback:[{name:`speed`,selector:{select:{mode:`dropdown`,options:z.map(e=>({value:e,label:`${e}x`}))}}},{name:`autoplay`,selector:{boolean:{}}},{name:`loop`,selector:{boolean:{}}},{name:`tap_fullscreen`,selector:{boolean:{}}},{name:`deflicker`,selector:{number:{min:0,max:100,step:5,mode:`slider`}}},{name:`show_export`,selector:{boolean:{}}}]},H={right:{rows:`entities`,title:`overlay_title`},left:{rows:`entities_left`,title:`overlay_title_left`}};function Je(e,t){return[{name:`entity`,required:!0,selector:{entity:{}}},{type:`grid`,schema:[{name:`name`,selector:{text:{}}},{name:`unit`,selector:{text:{}}}]},{name:`decimals`,selector:{number:{min:0,max:4,mode:`box`}}},{name:`show_icon`,selector:{boolean:{}}},{name:`graph`,selector:{boolean:{}}},...e.graph===!0&&t.show_graph?[{name:`graph_hours`,selector:{number:{min:1,max:8760,mode:`box`,unit_of_measurement:`h`}}}]:[]]}function Ye(e,t,n){let r=V(t);switch(e){case`right`:case`left`:{let t=H[e],i=(r[t.rows]??[]).filter(e=>e.entity),a=i.length===0?n(`editor.summary.values_none`):i.length===1?n(`editor.summary.values_one`):n(`editor.summary.values_many`,String(i.length)),o=r[t.title]?.trim();return i.length>0&&o?`${o} · ${a}`:a}case`graphs`:return r.show_graph?n(`editor.summary.graph_window`,String(r.graph_hours)):n(`editor.summary.hidden`);case`timeline`:{let e=[r.show_dayticks?n(`editor.summary.day_marks`):null,r.show_sun?n(`editor.summary.nights`):null].filter(e=>e!==null);return[r.day_timeline?n(`editor.summary.one_day`):n(`editor.summary.whole_archive`),e.length>0?e.join(` · `):n(`editor.summary.no_marks`)].join(` · `)}case`playback`:return[`${r.speed}x`,r.autoplay?n(`editor.summary.autoplay`):null,r.loop?n(`editor.summary.loops`):null,r.show_export?n(`editor.summary.export_on`):n(`editor.summary.export_off`)].filter(e=>e!==null).join(` · `)}}var Xe={en:{common:{entity_unavailable:`Entity not available: {entity}`},empty:{no_frames:`No frames archived yet.`,first_soon:`The first one appears at the next capture.`,frame_failed:`This frame could not be loaded.`,index_failed:`Could not load the timeline.`},badge:{live:`LIVE`,gap:`NO IMAGE`},controls:{play:`Play`,pause:`Pause`,previous:`Previous frame`,next:`Next frame`,speed:`Playback speed {v}x`,now:`Jump to now`,previous_day:`Previous day`,next_day:`Next day`,day:`Day`,fullscreen_close:`Close full screen`,loop_on:`Repeat the day`,loop_off:`Stop at the end of the day`},track:{label:`Timeline position`},spark:{range:`Range {v}`,flat:`No change`},error:{no_camera:`You need to pick a camera in the card configuration.`},editor:{camera_entity:`Camera`,title:`Title`,show_dayticks:`Show day markers`,show_graph:`Show graphs`,show_sun:`Mark night`,autoplay:`Play automatically`,speed:`Speed`,graph_hours:`Graph window`,overlay_right_hint:`Values shown over the image are read at the moment you scrub to, not the current ones.`,overlay_left_hint:`A second block on the other side of the picture. Leave it empty for one block on the right.`,add_entity:`Add entity`,entity:`Entity`,name:`Label`,unit:`Unit`,decimals:`Decimals`,color:`Colour`,graph:`Graph`,move_up:`Move up`,move_down:`Move down`,remove:`Remove`,helper:{camera_entity:`Only cameras created by this integration have an archive to scrub.`,graph_hours:`How much history the sparkline shows around the playhead.`,autoplay:`Ignored when your system asks for reduced motion.`,deflicker:`Evens out cloud-driven brightness jumps during playback. 0 turns it off.`,overlay_title:`Shown above the readings. Leave empty for no heading.`,overlay_title_left:`Shown above the readings. Leave empty for no heading.`,show_sun:`Shades the hours between sunset and sunrise on the timeline and the graphs, using your Home Assistant location.`,show_export:`Adds an export button to the player bar. The video is rendered by Home Assistant and saved to the media folder.`,day_timeline:`The scrubber covers the chosen day, with a date picker and day arrows. Off: one scrubber across the whole archive.`,loop:`At the end of the day (or the archive) playback starts again from its first frame.`,tap_fullscreen:`Off: a tap on the picture opens the camera's dialog.`,show_name:`Shown when no title is set.`},deflicker:`Smooth brightness`,show_icon:`Show icon`,overlay_title:`Heading`,overlay_title_left:`Heading`,show_export:`Offer video export`,groups:{right:`Readings on the right`,left:`Readings on the left`,graphs:`Graphs`,timeline:`Timeline`,playback:`Playback`},summary:{values_none:`No readings`,values_one:`1 reading`,values_many:`{v} readings`,graph_window:`{v} h of history`,hidden:`Hidden`,day_marks:`Day markers`,nights:`Nights shaded`,no_marks:`No markers`,autoplay:`Plays automatically`,export_on:`Video export`,export_off:`No video export`,one_day:`One day`,whole_archive:`Whole archive`,loops:`Loops`},new_entity:`New entity`,color_default:`Theme accent colour`,color_reset:`Use default colour`,row_helper:{show_icon:`Uses the entity's own icon from Home Assistant.`,graph_hours:`Follows the card's graph window unless you change it.`},day_timeline:`One day at a time`,loop:`Loop`,tap_fullscreen:`Tap for full screen`,title_size:`Title size`,show_name:`Show the camera name`,sizes:{small:`Small`,medium:`Medium`,large:`Large`}},actions:{show_camera:`Show camera details`,show_entity:`Show details for {v}`,hide_readings:`Hide readings`,show_readings:`Show readings`,show_fullscreen:`Show full screen`},export:{open:`Export video`,close:`Close export`,from:`From`,to:`To`,start_here:`Start at this frame`,end_here:`End at this frame`,preset_hours:`Last {v} h`,preset_days:`Last {v} d`,preset_all:`Everything`,fps:`Frames per second`,timestamp:`Date and time`,readings:`Sensor readings`,summary_empty:`No frames in this range.`,start:`Export`,cancel:`Cancel`,preparing:`Preparing…`,running:`Encoding frame {done} of {total}`,done:`Video ready`,saved:`Saved as {v}`,watch:`Watch`,download:`Download`,player:`Exported video`,close_video:`Close video`,cancelled:`Export cancelled.`,band:`Range selected for export`,error:{export_running:`An export is already running for this camera.`,export_no_frames:`There are no frames in that range.`,export_bad_range:`The end of the range is before its start.`,export_cancelled:`Export cancelled.`,export_low_disk:`There is not enough free space in the media folder.`,export_ffmpeg_missing:`ffmpeg was not found on this Home Assistant, so the video could not be encoded.`,export_ffmpeg_failed:`ffmpeg could not encode the video. The Home Assistant log has the details.`,export_failed:`The export failed. The Home Assistant log has the details.`,entry_not_loaded:`This camera is not loaded right now. Try again once it has started.`,unknown:`The export could not be started.`},size:`Size`,size_value:`{v} % of the width`,position:`Position`,block_left:`Left block`,block_right:`Right block`,positions:{left:`Left`,right:`Right`,top:`Top`,bottom:`Bottom`},folder:`Videos are saved in {v}`,browse:`Open in media browser`,every:`Frames used`,every_all:`All`,every_n:`1 in {v}`,every_hint:`The timelapse runs faster, the video gets shorter and the file smaller.`,format:`Format`,aspects:{native:`As camera`,"16_9":`Landscape`,"9_16":`Portrait`,"1_1":`Square`},format_native:`The video keeps the camera's shape.`,format_same:`Matches the camera's shape, so nothing is cropped.`,format_crop:`Only the camera picture is cropped. The date and readings are laid out again in the new shape. Drag the frame in the picture to move the crop.`,crop:`Crop position`,crop_center:`Center`,crop_middle:`Middle`,soft_crop:`This crop is only {v} pixels and looks soft on a phone. For a sharper video, pick a larger width under “Resize to” in the camera's settings.`,sizes_hint:`This format keeps its own sizes, so the readings stay legible on a phone.`,frames:`Frames`,length:`Length`,file_size:`File size`,about:`about {v}`,size_estimate:`Estimated: between {low} and {high}. A lot of movement in the picture makes the file larger.`,low_disk:`Only {v} is free in the media folder. Choose a shorter range or fewer frames.`}},de:{common:{entity_unavailable:`Entität nicht verfügbar: {entity}`},empty:{no_frames:`Noch keine Bilder gespeichert.`,first_soon:`Das erste erscheint bei der nächsten Aufnahme.`,frame_failed:`Dieses Bild konnte nicht geladen werden.`,index_failed:`Die Zeitleiste konnte nicht geladen werden.`},badge:{live:`LIVE`,gap:`KEIN BILD`},controls:{play:`Abspielen`,pause:`Pause`,previous:`Vorheriges Bild`,next:`Nächstes Bild`,speed:`Wiedergabegeschwindigkeit {v}x`,now:`Zur Gegenwart springen`,previous_day:`Vorheriger Tag`,next_day:`Nächster Tag`,day:`Tag`,fullscreen_close:`Vollbild schließen`,loop_on:`Tag wiederholen`,loop_off:`Am Ende des Tages anhalten`},track:{label:`Position auf der Zeitleiste`},spark:{range:`Spanne {v}`,flat:`Unverändert`},error:{no_camera:`Bitte wähle in der Kartenkonfiguration eine Kamera aus.`},editor:{camera_entity:`Kamera`,title:`Titel`,show_dayticks:`Tagesmarkierungen anzeigen`,show_graph:`Diagramme anzeigen`,show_sun:`Nacht markieren`,autoplay:`Automatisch abspielen`,speed:`Geschwindigkeit`,graph_hours:`Diagramm-Zeitraum`,overlay_right_hint:`Die Werte über dem Bild gehören zu dem Zeitpunkt, zu dem du scrollst – nicht zur Gegenwart.`,overlay_left_hint:`Ein zweiter Block auf der anderen Seite des Bildes. Leer lassen, dann bleibt es bei einem Block rechts.`,add_entity:`Entität hinzufügen`,entity:`Entität`,name:`Bezeichnung`,unit:`Einheit`,decimals:`Nachkommastellen`,color:`Farbe`,graph:`Diagramm`,move_up:`Nach oben`,move_down:`Nach unten`,remove:`Entfernen`,helper:{camera_entity:`Nur Kameras dieser Integration haben ein Archiv zum Durchblättern.`,graph_hours:`Wie viel Verlauf die Sparkline rund um die Position zeigt.`,autoplay:`Wird ignoriert, wenn dein System reduzierte Bewegung anfordert.`,deflicker:`Gleicht wolkenbedingte Helligkeitssprünge bei der Wiedergabe aus. 0 schaltet es ab.`,overlay_title:`Wird über den Messwerten angezeigt. Leer lassen für keine Überschrift.`,overlay_title_left:`Wird über den Messwerten angezeigt. Leer lassen für keine Überschrift.`,show_sun:`Hinterlegt die Stunden zwischen Sonnenuntergang und Sonnenaufgang in der Zeitleiste und in den Diagrammen, nach dem Standort deines Home Assistant.`,show_export:`Fügt der Wiedergabeleiste eine Export-Schaltfläche hinzu. Das Video wird von Home Assistant gerendert und im Medienordner gespeichert.`,day_timeline:`Der Zeitregler umfasst den gewählten Tag, mit Datumsauswahl und Tagespfeilen. Aus: ein Zeitregler über das ganze Archiv.`,loop:`Am Ende des Tages (oder des Archivs) beginnt die Wiedergabe wieder beim ersten Bild.`,tap_fullscreen:`Aus: Antippen des Bildes öffnet den Dialog der Kamera.`,show_name:`Wird gezeigt, wenn kein Titel gesetzt ist.`},deflicker:`Helligkeit glätten`,show_icon:`Symbol anzeigen`,overlay_title:`Überschrift`,overlay_title_left:`Überschrift`,show_export:`Videoexport anbieten`,groups:{right:`Messwerte rechts`,left:`Messwerte links`,graphs:`Diagramme`,timeline:`Zeitleiste`,playback:`Wiedergabe`},summary:{values_none:`Keine Werte`,values_one:`1 Wert`,values_many:`{v} Werte`,graph_window:`{v} h Verlauf`,hidden:`Ausgeblendet`,day_marks:`Tagesmarkierungen`,nights:`Nächte markiert`,no_marks:`Ohne Markierungen`,autoplay:`Startet automatisch`,export_on:`Videoexport`,export_off:`Ohne Videoexport`,one_day:`Ein Tag`,whole_archive:`Ganzes Archiv`,loops:`Endlos`},new_entity:`Neue Entität`,color_default:`Akzentfarbe des Designs`,color_reset:`Standardfarbe verwenden`,row_helper:{show_icon:`Verwendet das Symbol der Entität aus Home Assistant.`,graph_hours:`Folgt dem Diagramm-Zeitraum der Karte, solange du ihn hier nicht änderst.`},day_timeline:`Ein Tag auf einmal`,loop:`Endlos abspielen`,tap_fullscreen:`Antippen für Vollbild`,title_size:`Titelgröße`,show_name:`Kameranamen zeigen`,sizes:{small:`Klein`,medium:`Mittel`,large:`Groß`}},actions:{show_camera:`Kameradetails anzeigen`,show_entity:`Details für {v} anzeigen`,hide_readings:`Messwerte ausblenden`,show_readings:`Messwerte einblenden`,show_fullscreen:`Im Vollbild zeigen`},export:{open:`Video exportieren`,close:`Export schließen`,from:`Von`,to:`Bis`,start_here:`Bei diesem Bild beginnen`,end_here:`Bei diesem Bild enden`,preset_hours:`Letzte {v} h`,preset_days:`Letzte {v} T`,preset_all:`Alles`,fps:`Bilder pro Sekunde`,timestamp:`Datum und Uhrzeit`,readings:`Sensorwerte`,summary_empty:`Keine Bilder in diesem Zeitraum.`,start:`Exportieren`,cancel:`Abbrechen`,preparing:`Wird vorbereitet…`,running:`Bild {done} von {total} wird kodiert`,done:`Video fertig`,saved:`Gespeichert als {v}`,watch:`Ansehen`,download:`Herunterladen`,player:`Exportiertes Video`,close_video:`Video schließen`,cancelled:`Export abgebrochen.`,band:`Für den Export gewählter Zeitraum`,error:{export_running:`Für diese Kamera läuft bereits ein Export.`,export_no_frames:`In diesem Zeitraum gibt es keine Bilder.`,export_bad_range:`Das Ende des Zeitraums liegt vor seinem Anfang.`,export_cancelled:`Export abgebrochen.`,export_low_disk:`Im Medienordner ist nicht genug Speicherplatz frei.`,export_ffmpeg_missing:`ffmpeg wurde auf diesem Home Assistant nicht gefunden, daher konnte das Video nicht kodiert werden.`,export_ffmpeg_failed:`ffmpeg konnte das Video nicht kodieren. Details stehen im Home-Assistant-Protokoll.`,export_failed:`Der Export ist fehlgeschlagen. Details stehen im Home-Assistant-Protokoll.`,entry_not_loaded:`Diese Kamera ist gerade nicht geladen. Versuche es erneut, sobald sie gestartet ist.`,unknown:`Der Export konnte nicht gestartet werden.`},size:`Größe`,size_value:`{v} % der Breite`,position:`Position`,block_left:`Linker Block`,block_right:`Rechter Block`,positions:{left:`Links`,right:`Rechts`,top:`Oben`,bottom:`Unten`},folder:`Videos werden gespeichert in {v}`,browse:`Im Medienbrowser öffnen`,every:`Verwendete Bilder`,every_all:`Alle`,every_n:`Jedes {v}.`,every_hint:`Der Zeitraffer läuft schneller, das Video wird kürzer und die Datei kleiner.`,format:`Format`,aspects:{native:`Wie Kamera`,"16_9":`Querformat`,"9_16":`Hochformat`,"1_1":`Quadrat`},format_native:`Das Video behält das Format der Kamera.`,format_same:`Entspricht dem Format der Kamera, es wird nichts zugeschnitten.`,format_crop:`Nur das Kamerabild wird zugeschnitten. Datum und Sensorwerte ordnen sich im neuen Format neu an. Zieh den Rahmen im Bild, um den Ausschnitt zu verschieben.`,crop:`Bildausschnitt`,crop_center:`Zentrieren`,crop_middle:`Mitte`,soft_crop:`Dieser Ausschnitt hat nur {v} Pixel und wirkt am Handy unscharf. Für schärfere Videos wähle in den Einstellungen der Kamera unter „Verkleinern auf“ eine größere Breite.`,sizes_hint:`Dieses Format merkt sich eigene Größen, damit die Werte auch am Handy lesbar bleiben.`,frames:`Bilder`,length:`Länge`,file_size:`Dateigröße`,about:`etwa {v}`,size_estimate:`Geschätzt: zwischen {low} und {high}. Viel Bewegung im Bild macht die Datei größer.`,low_disk:`Im Medienordner sind nur {v} frei. Wähle einen kürzeren Zeitraum oder weniger Bilder.`}}};function Ze(e,t){let n=e.split(`.`).reduce((e,t)=>{if(e&&typeof e==`object`&&t in e)return e[t]},t);return typeof n==`string`?n:void 0}function U(e,t,n=``,r=``){let i=Xe[(t??`en`).toLowerCase().split(/[-_]/)[0]??`en`]??Xe.en??{},a=Xe.en??{},o=Ze(e,i);return o===void 0&&(o=Ze(e,a)),o===void 0&&(o=e),n!==``&&r!==``&&(o=o.replace(n,r)),o}function W(e,t,n,r){var i=arguments.length,a=i<3?t:r===null?r=Object.getOwnPropertyDescriptor(t,n):r,o;if(typeof Reflect==`object`&&typeof Reflect.decorate==`function`)a=Reflect.decorate(e,t,n,r);else for(var s=e.length-1;s>=0;s--)(o=e[s])&&(a=(i<3?o(a):i>3?o(t,n,a):o(t,n))||a);return i>3&&a&&Object.defineProperty(t,n,a),a}var Qe=e=>e===`right`||e===`left`,G=class extends I{constructor(...e){super(...e),this.open=/* @__PURE__ */ new Set,this.panels=customElements.get(`ha-expansion-panel`)!==void 0,this.accent=`#03a9f4`,this.t=(e,t)=>{let n=U(e,this.uiLanguage);return t===void 0?n:n.replace(`{v}`,t)},this.computeLabel=e=>{let t=this.hass?.localize?.(`ui.panel.lovelace.editor.card.generic.${e.name}`);if(t)return t;let n=this.t(`editor.${e.name}`);return n.startsWith(`editor.`)?e.name:n},this.helperFrom=e=>t=>{let n=`${e}.${t.name}`,r=this.t(n);return r===n?void 0:r},this.computeHelper=this.helperFrom(`editor.helper`),this.computeRowHelper=this.helperFrom(`editor.row_helper`)}static{this.styles=Ie}setConfig(e){this.config=e}firstUpdated(){let e=getComputedStyle(this).getPropertyValue(`--primary-color`).trim();/^#[0-9a-f]{6}$/i.test(e)&&(this.accent=e)}connectedCallback(){super.connectedCallback(),this.panels||customElements.whenDefined(`ha-expansion-panel`).then(()=>{this.panels=!0})}get uiLanguage(){return this.hass?.locale?.language??this.hass?.language??`en`}emit(e){this.dispatchEvent(new CustomEvent(`config-changed`,{detail:{config:e},bubbles:!0,composed:!0}))}applyChanges(e){let t=Ve({...this.config,...e});this.config=t,this.emit(t)}renderForm(e){let t=V(this.config),n=e.filter(e=>!e.visible||e.visible(t));if(n.length===0)return N;let r=Object.fromEntries(n.map(e=>[e.name,t[e.name]])),i=n.map(({name:e,selector:t,required:n})=>({name:e,selector:this.localiseSelector(t),required:n}));return j`<ha-form
+*/function Fe(e,t){return(n,r,i)=>{let a=t=>t.renderRoot?.querySelector(e)??null;if(t){let{get:e,set:t}=typeof r==`object`?n:i??(()=>{let e=Symbol();return{get(){return this[e]},set(t){this[e]=t}}})();return Pe(n,r,{get(){let n=e.call(this);return n===void 0&&(n=a(this),(n!==null||this.hasUpdated)&&t.call(this,n)),n}})}return Pe(n,r,{get(){return a(this)}})}}var Ie=o`:host {
+--wtl-accent: var(--primary-color, #03a9f4);
+--wtl-surface: var(--card-background-color, #fff);
+--wtl-text: var(--primary-text-color, #212121);
+--wtl-muted: var(--secondary-text-color, #727272);
+--wtl-divider: var(--divider-color, #e0e0e0);
+--wtl-gap: var(--error-color, #db4437);
+--wtl-radius: var(--ha-card-border-radius, 12px);
+--wtl-aspect: 4 / 3;
+display: block;
+container-type: inline-size;
+container-name: wtl-card;
+}
+:host([layout="grid"]),
+:host([layout="panel"]) {
+block-size: 100%;
+}
+:host([layout="grid"]) ha-card,
+:host([layout="panel"]) ha-card {
+block-size: 100%;
+}
+ha-card.fixed-height {
+display: flex;
+flex-direction: column;
+}
+ha-card.fixed-height .stage {
+flex: 0 1 auto;
+min-block-size: 96px;
+}
+ha-card.fixed-height .timeline,
+ha-card.fixed-height .name,
+ha-card.fixed-height .dayrow,
+ha-card.fixed-height .timerow,
+ha-card.fixed-height .warning {
+flex-shrink: 0;
+}
+ha-card.fixed-height .export {
+display: flex;
+flex-direction: column;
+flex: 0 4 auto;
+min-block-size: 140px;
+}
+ha-card.fixed-height .export-panel {
+flex: 1 1 auto;
+min-block-size: 0;
+overflow-y: auto;
+scroll-padding-block: 6px;
+}
+ha-card {
+overflow: hidden;
+}
+.stage {
+position: relative;
+width: 100%;
+aspect-ratio: var(--wtl-aspect);
+background: #000;
+overflow: hidden;
+container-type: size;
+container-name: wtl-stage;
+}
+.crop-frame {
+position: absolute;
+inset: 0;
+margin: auto;
+width: min(100cqw, calc(100cqh * var(--wtl-frame-ratio)));
+height: min(100cqh, calc(100cqw / var(--wtl-frame-ratio)));
+overflow: hidden;
+pointer-events: none;
+}
+.crop-window {
+position: absolute;
+box-sizing: border-box;
+border: 2px solid var(--wtl-accent);
+box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
+pointer-events: auto;
+touch-action: none;
+}
+.crop-window.x {
+cursor: ew-resize;
+}
+.crop-window.y {
+cursor: ns-resize;
+}
+.layers {
+position: absolute;
+inset: 0;
+z-index: 0;
+overflow: hidden;
+cursor: pointer;
+}
+.layers:focus-visible {
+outline: 2px solid var(--wtl-accent);
+outline-offset: -2px;
+}
+.layer {
+position: absolute;
+inset: 0;
+width: 100%;
+height: 100%;
+object-fit: contain;
+opacity: 0;
+filter: var(--wtl-frame-filter, none);
+}
+.empty .detail {
+font-size: var(--ha-font-size-s, 12px);
+opacity: 0.75;
+max-width: 34ch;
+}
+.empty {
+position: absolute;
+inset: 0;
+display: grid;
+place-content: center;
+gap: 8px;
+padding: 16px;
+text-align: center;
+color: var(--wtl-muted);
+font-size: var(--ha-font-size-m, 14px);
+}
+.stamp,
+.badge {
+pointer-events: none;
+position: absolute;
+padding: 4px 8px;
+border-radius: 6px;
+background: rgba(0, 0, 0, 0.6);
+color: #fff;
+font-size: var(--ha-font-size-s, 12px);
+font-variant-numeric: tabular-nums;
+}
+.stamp {
+left: 8px;
+top: 8px;
+}
+.badge {
+right: 8px;
+top: 8px;
+letter-spacing: 0.06em;
+font-weight: var(--ha-font-weight-medium, 500);
+}
+.badge.live {
+background: var(--wtl-accent);
+}
+.badge.gap {
+background: var(--wtl-gap);
+}
+.readouts {
+display: contents;
+}
+.readout {
+position: absolute;
+right: 8px;
+bottom: 8px;
+display: grid;
+gap: 2px;
+padding: 8px 10px;
+border-radius: 8px;
+background: rgba(0, 0, 0, 0.6);
+color: #fff;
+font-variant-numeric: tabular-nums;
+box-sizing: border-box;
+max-block-size: calc(100% - 48px);
+overflow-y: auto;
+overscroll-behavior: contain;
+scrollbar-width: thin;
+scrollbar-color: rgba(255, 255, 255, 0.4) transparent;
+}
+.readout.left {
+right: auto;
+left: 8px;
+}
+.readout.folded {
+padding: 2px;
+overflow: visible;
+}
+.readout-head {
+display: flex;
+align-items: center;
+justify-content: flex-end;
+gap: 8px;
+margin-bottom: 2px;
+}
+.readout-title {
+font-size: var(--ha-font-size-s, 12px);
+font-weight: var(--ha-font-weight-medium, 500);
+color: rgba(255, 255, 255, 0.95);
+flex: 1;
+text-align: left;
+}
+.readout-fold {
+flex: none;
+color: rgba(255, 255, 255, 0.75);
+--ha-icon-button-size: 24px;
+--mdc-icon-button-size: 24px;
+--ha-icon-button-padding-inline: 0;
+--mdc-icon-size: 16px;
+}
+.readout-head .readout-fold {
+margin-block: -4px;
+margin-inline-end: -6px;
+}
+.readout-fold:hover,
+.readout-fold:focus-within {
+color: #fff;
+}
+.readout-row {
+display: flex;
+align-items: baseline;
+gap: 8px;
+cursor: pointer;
+border-radius: 4px;
+font-size: var(--ha-font-size-s, 12px);
+line-height: 1.25;
+scroll-margin-block: 4px;
+}
+.readout-icon {
+display: block;
+--mdc-icon-size: 1.05em;
+width: 1.05em;
+height: 1.05em;
+flex: none;
+align-self: center;
+margin-bottom: 0.16em;
+}
+.readout-name {
+color: rgba(255, 255, 255, 0.75);
+}
+.readout-value {
+margin-left: auto;
+font-weight: var(--ha-font-weight-medium, 500);
+}
+.readout-row.stale .readout-value {
+opacity: 0.55;
+}
+.readout-row:focus-visible {
+outline: 2px solid var(--wtl-accent);
+outline-offset: 1px;
+}
+.readout-row:hover .readout-name {
+color: #fff;
+}
+.spark-wrap {
+margin: 2px 0 4px;
+color: rgba(255, 255, 255, 0.7);
+}
+.spark {
+display: block;
+width: 100%;
+height: 34px;
+}
+.spark-night {
+fill: currentColor;
+opacity: 0.12;
+}
+.spark-scale {
+display: flex;
+justify-content: space-between;
+gap: 8px;
+margin-top: 1px;
+font-size: var(--ha-font-size-xs, 10px);
+line-height: 1.2;
+color: rgba(255, 255, 255, 0.6);
+white-space: nowrap;
+}
+.readout-at {
+font-size: var(--ha-font-size-xs, 10px);
+color: rgba(255, 255, 255, 0.6);
+}
+.controls {
+position: absolute;
+left: 50%;
+bottom: 8px;
+transform: translateX(-50%);
+display: flex;
+align-items: center;
+gap: 2px;
+padding: 2px 6px;
+border-radius: 999px;
+background: rgba(0, 0, 0, 0.6);
+color: #fff;
+--ha-icon-button-size: 40px;
+--mdc-icon-button-size: 40px;
+--mdc-icon-size: 20px;
+}
+.controls .play {
+--ha-icon-button-size: 46px;
+--mdc-icon-button-size: 46px;
+--mdc-icon-size: 26px;
+}
+.sep {
+width: 1px;
+height: 18px;
+margin: 0 5px;
+background: rgba(255, 255, 255, 0.28);
+}
+.speed {
+min-width: 40px;
+min-block-size: 36px;
+padding: 6px 8px;
+border: 0;
+border-radius: 999px;
+background: transparent;
+color: inherit;
+font: inherit;
+font-variant-numeric: tabular-nums;
+cursor: pointer;
+}
+.speed:hover {
+background: rgba(255, 255, 255, 0.18);
+}
+.speed:focus-visible {
+outline: 2px solid var(--wtl-accent);
+outline-offset: 2px;
+}
+@container wtl-stage (inline-size < 320px) {
+.controls {
+gap: 0;
+padding: 2px 4px;
+--ha-icon-button-size: 36px;
+--mdc-icon-button-size: 36px;
+--mdc-icon-size: 18px;
+}
+.controls .step {
+display: none;
+}
+.controls .play {
+--ha-icon-button-size: 40px;
+--mdc-icon-button-size: 40px;
+--mdc-icon-size: 22px;
+}
+.speed {
+min-width: 36px;
+padding: 6px 4px;
+}
+}
+.name {
+padding: 6px 12px;
+overflow: hidden;
+color: var(--wtl-text);
+font-weight: 500;
+line-height: 1.3;
+white-space: nowrap;
+text-overflow: ellipsis;
+}
+.name.small {
+font-size: var(--ha-font-size-m, 14px);
+}
+.name.medium {
+font-size: var(--ha-font-size-l, 16px);
+}
+.name.large {
+font-size: var(--ha-font-size-xl, 20px);
+}
+.dayrow,
+.timerow {
+display: flex;
+align-items: center;
+gap: 2px;
+padding: 0 6px;
+color: var(--wtl-text);
+--ha-icon-button-size: 40px;
+--mdc-icon-button-size: 40px;
+--mdc-icon-size: 22px;
+}
+.dayrow {
+flex-wrap: wrap;
+padding-top: 6px;
+--ha-icon-button-size: 36px;
+--mdc-icon-button-size: 36px;
+--mdc-icon-size: 20px;
+}
+.grow {
+flex: 1;
+}
+.day-picker {
+block-size: 32px;
+box-sizing: border-box;
+padding: 0 6px;
+border: 1px solid var(--wtl-divider);
+border-radius: 8px;
+background: var(--wtl-surface);
+color: var(--wtl-text);
+font: inherit;
+font-size: var(--ha-font-size-m, 14px);
+}
+.day-picker:focus-visible,
+.now:focus-visible {
+outline: 2px solid var(--wtl-accent);
+outline-offset: 2px;
+}
+.dayrow .speed {
+min-block-size: 32px;
+border: 1px solid var(--wtl-divider);
+border-radius: 8px;
+}
+.dayrow .speed:hover {
+background: var(--secondary-background-color, rgba(0, 0, 0, 0.06));
+}
+.now {
+min-block-size: 32px;
+padding: 0 10px;
+border: 1px solid var(--wtl-divider);
+border-radius: 8px;
+background: transparent;
+color: inherit;
+font: inherit;
+font-size: var(--ha-font-size-s, 12px);
+font-weight: 500;
+text-transform: uppercase;
+cursor: pointer;
+}
+.loop.on {
+color: var(--wtl-accent);
+}
+.now.on {
+border-color: var(--wtl-accent);
+background: var(--wtl-accent);
+color: var(--text-primary-color, #fff);
+}
+.timerow .play {
+--ha-icon-button-size: 44px;
+--mdc-icon-button-size: 44px;
+--mdc-icon-size: 28px;
+}
+.timerow .timeline {
+flex: 1;
+min-inline-size: 0;
+margin: 4px 6px;
+}
+.clock {
+min-inline-size: 3em;
+padding-inline-end: 6px;
+text-align: end;
+font-size: var(--ha-font-size-m, 14px);
+font-variant-numeric: tabular-nums;
+}
+@container wtl-card (inline-size < 380px) {
+.dayrow,
+.timerow {
+padding: 0 2px;
+gap: 0;
+}
+.dayrow {
+padding-top: 6px;
+}
+.day-picker {
+padding: 0 2px;
+font-size: var(--ha-font-size-s, 12px);
+}
+.now {
+padding: 0 6px;
+}
+.dayrow .speed {
+min-width: 34px;
+padding: 0 4px;
+}
+}
+@container wtl-card (inline-size < 300px) {
+.timerow .step {
+display: none;
+}
+}
+.player {
+position: absolute;
+inset: 0;
+background: #000;
+}
+.player video {
+display: block;
+width: 100%;
+height: 100%;
+object-fit: contain;
+}
+.player-close {
+position: absolute;
+top: 8px;
+right: 8px;
+border-radius: 50%;
+background: rgba(0, 0, 0, 0.6);
+color: #fff;
+--ha-icon-button-size: 40px;
+--mdc-icon-button-size: 40px;
+--mdc-icon-size: 20px;
+}
+.timeline {
+margin: 12px 12px 8px;
+}
+.band {
+position: relative;
+height: 12px;
+}
+.band.dates {
+margin-bottom: 1px;
+}
+.band.times {
+margin-top: 1px;
+}
+.track {
+position: relative;
+height: 40px;
+}
+.nights {
+position: absolute;
+inset: 0;
+pointer-events: none;
+}
+.night {
+position: absolute;
+top: 0;
+bottom: 0;
+background: currentColor;
+opacity: 0.07;
+}
+.export-band {
+position: absolute;
+top: 50%;
+height: 20px;
+min-width: 3px;
+transform: translateY(-50%);
+border-radius: 3px;
+background: var(--wtl-accent);
+opacity: 0.25;
+pointer-events: none;
+}
+.export-handle {
+position: absolute;
+top: 50%;
+width: 10px;
+height: 24px;
+transform: translate(-50%, -50%);
+box-sizing: border-box;
+border: 2px solid var(--wtl-surface);
+border-radius: 4px;
+background: var(--wtl-accent);
+cursor: ew-resize;
+touch-action: none;
+}
+.export-handle::before {
+content: "";
+position: absolute;
+inset: -8px -7px;
+}
+.marks {
+position: absolute;
+inset: 0;
+pointer-events: none;
+}
+.mark {
+position: absolute;
+top: 50%;
+width: 1px;
+height: 18px;
+transform: translate(-50%, -50%);
+background: var(--wtl-muted);
+opacity: 0.5;
+}
+.mark.day {
+height: 26px;
+background: var(--wtl-text);
+opacity: 0.85;
+}
+.mark.month {
+height: 34px;
+width: 2px;
+background: var(--wtl-text);
+opacity: 1;
+}
+.rail,
+.fill,
+.gap-run {
+position: absolute;
+top: 50%;
+height: 6px;
+transform: translateY(-50%);
+border-radius: 3px;
+pointer-events: none;
+}
+.rail {
+left: 0;
+right: 0;
+background: var(--wtl-divider);
+}
+.fill {
+left: 0;
+background: var(--wtl-accent);
+opacity: 0.65;
+}
+.gap-run {
+background: repeating-linear-gradient(
+45deg,
+var(--wtl-gap) 0 3px,
+transparent 3px 6px
+);
+opacity: 0.8;
+}
+input[type="range"] {
+position: absolute;
+inset: 0;
+width: 100%;
+height: 100%;
+margin: 0;
+background: transparent;
+appearance: none;
+cursor: pointer;
+}
+input[type="range"]:focus-visible {
+outline: 2px solid var(--wtl-accent);
+outline-offset: 2px;
+border-radius: 4px;
+}
+input[type="range"]::-webkit-slider-thumb {
+appearance: none;
+width: 16px;
+height: 16px;
+border: 2px solid var(--wtl-surface);
+border-radius: 50%;
+background: var(--wtl-accent);
+box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+input[type="range"]::-moz-range-thumb {
+width: 16px;
+height: 16px;
+border: 2px solid var(--wtl-surface);
+border-radius: 50%;
+background: var(--wtl-accent);
+box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.lab {
+position: absolute;
+left: 0;
+transform: translateX(-50%);
+font-size: var(--ha-font-size-xs, 10px);
+line-height: 1;
+color: var(--wtl-muted);
+white-space: nowrap;
+pointer-events: none;
+}
+.lab.time {
+top: 0;
+font-variant-numeric: tabular-nums;
+opacity: 0.7;
+}
+.lab.date {
+bottom: 0;
+font-weight: 500;
+color: var(--wtl-text);
+}
+.export {
+margin: 0 12px 10px;
+font-size: var(--ha-font-size-s, 12px);
+}
+.warning {
+padding: 12px 12px 0;
+}
+.warning:last-child {
+padding-bottom: 12px;
+}
+.export button,
+.export-download,
+.export-watch {
+font: inherit;
+cursor: pointer;
+}
+.export button:focus-visible,
+.export-download:focus-visible,
+.export-watch:focus-visible,
+.export-browse:focus-visible,
+.export-check input:focus-visible {
+outline: 2px solid var(--wtl-accent);
+outline-offset: 2px;
+}
+.export-panel {
+display: grid;
+grid-template-columns: minmax(0, 1fr);
+gap: 12px;
+margin-top: 4px;
+padding: 12px;
+border: 1px solid var(--wtl-divider);
+border-radius: 8px;
+color: var(--wtl-text);
+}
+.export-ends {
+display: grid;
+grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+gap: 10px 16px;
+}
+.export-end {
+display: grid;
+gap: 4px;
+justify-items: start;
+}
+.export-label {
+color: var(--wtl-muted);
+}
+.export-stamp {
+font-size: var(--ha-font-size-m, 14px);
+font-weight: var(--ha-font-weight-medium, 500);
+font-variant-numeric: tabular-nums;
+}
+.export-row {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: 6px 8px;
+}
+.export-chip {
+min-height: 28px;
+padding: 4px 10px;
+border: 1px solid var(--wtl-divider);
+border-radius: 999px;
+background: none;
+color: inherit;
+font-variant-numeric: tabular-nums;
+}
+.export-chip:hover {
+border-color: var(--wtl-muted);
+}
+.export-chip[aria-pressed="true"] {
+border-color: var(--wtl-accent);
+border-width: 2px;
+padding: 3px 9px;
+font-weight: var(--ha-font-weight-medium, 500);
+}
+.export-check {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+min-height: 28px;
+cursor: pointer;
+}
+.export-check input {
+width: 16px;
+height: 16px;
+margin: 0;
+accent-color: var(--wtl-accent);
+}
+.export-summary {
+color: var(--wtl-muted);
+font-variant-numeric: tabular-nums;
+}
+.export-size {
+display: inline-flex;
+flex-wrap: wrap;
+align-items: center;
+gap: 8px;
+margin-left: 8px;
+}
+.export-size input[type="range"] {
+position: static;
+inset: auto;
+width: 140px;
+height: auto;
+margin: 0;
+background: none;
+appearance: auto;
+accent-color: var(--wtl-accent);
+}
+.export-size-value {
+min-width: 11ch;
+color: var(--wtl-muted);
+font-variant-numeric: tabular-nums;
+}
+.export-folder {
+display: grid;
+gap: 4px;
+justify-items: start;
+color: var(--wtl-muted);
+overflow-wrap: anywhere;
+}
+.export-browse {
+color: var(--wtl-accent);
+white-space: nowrap;
+}
+.export-hint {
+margin: -6px 0 0;
+color: var(--wtl-muted);
+line-height: 1.45;
+}
+.export-format {
+display: grid;
+gap: 8px;
+}
+.export-format .export-hint {
+margin: 0;
+}
+.export-tiles {
+display: grid;
+grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+gap: 8px;
+}
+.export-tile {
+display: grid;
+justify-items: center;
+gap: 2px;
+min-height: 64px;
+padding: 8px 4px;
+border: 1px solid var(--wtl-divider);
+border-radius: 10px;
+background: none;
+color: inherit;
+--mdc-icon-size: 22px;
+}
+.export-tile:hover {
+border-color: var(--wtl-muted);
+}
+.export-tile[aria-pressed="true"] {
+border: 2px solid var(--wtl-accent);
+padding: 7px 3px;
+font-weight: var(--ha-font-weight-medium, 500);
+}
+.export-tile:disabled {
+opacity: 0.45;
+cursor: default;
+}
+.export-ratio {
+min-height: 1.2em;
+color: var(--wtl-muted);
+font-size: var(--ha-font-size-xs, 10px);
+font-weight: normal;
+font-variant-numeric: tabular-nums;
+}
+.export-crop {
+display: grid;
+grid-template-columns: auto minmax(100px, 1fr) auto;
+align-items: center;
+gap: 4px 10px;
+}
+.export-crop input[type="range"] {
+position: static;
+inset: auto;
+width: 100%;
+height: auto;
+margin: 0;
+background: none;
+appearance: auto;
+accent-color: var(--wtl-accent);
+}
+.export-crop-ends {
+grid-column: 2;
+display: flex;
+justify-content: space-between;
+color: var(--wtl-muted);
+font-size: var(--ha-font-size-xs, 10px);
+}
+.export-note {
+display: flex;
+gap: 8px;
+align-items: flex-start;
+margin: 0;
+padding: 8px 10px;
+border: 1px solid var(--wtl-accent);
+border-radius: 8px;
+line-height: 1.45;
+--mdc-icon-size: 18px;
+}
+.export-note ha-icon {
+flex: none;
+color: var(--wtl-accent);
+}
+.export-stats {
+display: grid;
+grid-template-columns: repeat(3, minmax(0, 1fr));
+gap: 8px;
+margin: 0;
+}
+.export-stats div {
+display: grid;
+gap: 2px;
+}
+.export-stats dt {
+color: var(--wtl-muted);
+}
+.export-stats dd {
+margin: 0;
+font-size: var(--ha-font-size-m, 14px);
+font-weight: var(--ha-font-weight-medium, 500);
+font-variant-numeric: tabular-nums;
+}
+.export-warning {
+margin: 0;
+padding: 8px 10px;
+border: 1px solid var(--wtl-gap);
+border-radius: 8px;
+color: var(--wtl-gap);
+line-height: 1.45;
+}
+.export-links {
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+}
+.export-watch {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+min-height: 36px;
+padding: 6px 18px;
+border: 1px solid var(--wtl-accent);
+border-radius: 999px;
+background: none;
+color: var(--wtl-accent);
+font-weight: var(--ha-font-weight-medium, 500);
+text-decoration: none;
+--mdc-icon-size: 18px;
+}
+.export-go,
+.export-download {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+min-height: 36px;
+padding: 6px 18px;
+border: 0;
+border-radius: 999px;
+background: var(--wtl-accent);
+color: var(--text-primary-color, #fff);
+font-weight: var(--ha-font-weight-medium, 500);
+text-decoration: none;
+--mdc-icon-size: 18px;
+}
+.export-go:disabled,
+.export-chip:disabled {
+opacity: 0.45;
+cursor: default;
+}
+.export-chip:disabled:hover {
+border-color: var(--wtl-divider);
+}
+.export-status {
+display: grid;
+gap: 8px;
+justify-items: start;
+}
+.export-status .detail {
+color: var(--wtl-muted);
+overflow-wrap: anywhere;
+}
+.export-error {
+color: var(--wtl-gap);
+}
+.export-progress {
+width: 100%;
+height: 6px;
+border-radius: 3px;
+background: var(--wtl-divider);
+overflow: hidden;
+}
+.export-progress span {
+display: block;
+height: 100%;
+background: var(--wtl-accent);
+}
+.ed {
+display: grid;
+gap: 16px;
+}
+.ed-groups {
+display: grid;
+gap: 8px;
+}
+.ed-body {
+display: grid;
+gap: 12px;
+padding: 4px 0 8px;
+}
+.ed-hint {
+margin: 0;
+color: var(--secondary-text-color);
+font-size: var(--ha-font-size-s, 12px);
+line-height: 1.45;
+}
+.ed-rows {
+margin: 0;
+padding: 0;
+list-style: none;
+border: 1px solid var(--divider-color);
+border-radius: var(--ha-border-radius-md, 8px);
+overflow: hidden;
+}
+.ed-row + .ed-row {
+border-top: 1px solid var(--divider-color);
+}
+.ed-row-head {
+display: flex;
+align-items: center;
+gap: 0;
+padding-inline-end: 4px;
+color: var(--secondary-text-color);
+}
+.ed-row-main {
+display: flex;
+flex: 1;
+min-width: 0;
+min-height: 56px;
+align-items: center;
+gap: 12px;
+padding: 8px 8px 8px 12px;
+border: 0;
+background: none;
+color: var(--primary-text-color);
+font: inherit;
+text-align: start;
+cursor: pointer;
+}
+.ed-row-main:hover {
+background: color-mix(in srgb, var(--primary-color) 6%, transparent);
+}
+.ed-row-main:focus-visible {
+outline: 2px solid var(--primary-color);
+outline-offset: -2px;
+}
+.ed-row-titles {
+display: grid;
+flex: 1;
+min-width: 0;
+}
+.ed-row-name {
+font-weight: var(--ha-font-weight-medium, 500);
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+}
+.ed-row-summary {
+color: var(--secondary-text-color);
+font-size: var(--ha-font-size-s, 12px);
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+}
+.ed-chevron {
+flex: none;
+color: var(--secondary-text-color);
+}
+.ed-row.open .ed-chevron {
+transform: rotate(180deg);
+}
+.ed-row-body {
+display: grid;
+gap: 12px;
+padding: 4px 12px 12px;
+}
+.ed-dot {
+flex: none;
+width: 14px;
+height: 14px;
+border-radius: 50%;
+box-shadow: 0 0 0 1px var(--divider-color);
+}
+.ed-color {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+}
+.swatch {
+display: inline-flex;
+align-items: center;
+gap: 12px;
+cursor: pointer;
+}
+.swatch input[type="color"] {
+width: 44px;
+height: 44px;
+padding: 0;
+border: 1px solid var(--divider-color);
+border-radius: 50%;
+background: none;
+cursor: pointer;
+}
+.swatch input[type="color"]::-webkit-color-swatch-wrapper {
+padding: 4px;
+}
+.swatch input[type="color"]::-webkit-color-swatch {
+border: 0;
+border-radius: 50%;
+}
+.swatch input[type="color"]::-moz-color-swatch {
+border: 0;
+border-radius: 50%;
+}
+.swatch input[type="color"]:focus-visible {
+outline: 2px solid var(--primary-color);
+outline-offset: 2px;
+}
+.ed-color-text {
+display: grid;
+gap: 2px;
+}
+.ed-fallback {
+display: grid;
+gap: 8px;
+}
+.ed-fallback h4 {
+display: flex;
+align-items: center;
+gap: 8px;
+margin: 0;
+font-weight: var(--ha-font-weight-medium, 500);
+}
+@container wtl-card (max-width: 700px) {
+.readouts.pair {
+position: absolute;
+top: 8px;
+left: 8px;
+right: 8px;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 8px;
+max-block-size: calc(100% - 74px);
+overflow-y: auto;
+overscroll-behavior: contain;
+scrollbar-width: thin;
+scrollbar-color: rgba(255, 255, 255, 0.4) transparent;
+}
+.readouts.pair .readout {
+position: static;
+transform: none;
+max-width: 100%;
+max-block-size: none;
+overflow: visible;
+}
+.readouts.pair .readout.left {
+order: 1;
+}
+}
+@container wtl-card (max-width: 620px) {
+.readout {
+right: auto;
+bottom: auto;
+top: 8px;
+left: 50%;
+transform: translateX(-50%);
+max-width: calc(100% - 16px);
+max-block-size: calc(100% - 74px);
+}
+.readout.left {
+left: 50%;
+}
+}
+@container wtl-stage (inline-size < 480px) {
+.readout,
+.readouts.pair {
+top: 40px;
+max-block-size: calc(100% - 106px);
+}
+}
+@media (forced-colors: active) {
+.fill,
+.gap-run,
+.export-band,
+.export-handle,
+.crop-window,
+.export-progress span {
+forced-color-adjust: none;
+}
+}`,z=[1,2,4,8,16,32,64],B={autoplay:!1,speed:32,show_dayticks:!0,show_graph:!0,show_sun:!1,graph_hours:24,deflicker:50,show_export:!0,title_size:`small`,show_name:!0,day_timeline:!0,loop:!0,tap_fullscreen:!0},Le={decimals:1,show_icon:!1,graph:!1},Re=e=>e==null||e===``;function ze(e,t){let n={};for(let[t,r]of Object.entries(e))Re(r)||(n[t]=r);for(let[e,r]of Object.entries(t))e in n||(n[e]=r);return n}function Be(e,t){let n={...t},r={};for(let[t,i]of Object.entries(e))Re(i)||t in n&&n[t]===i||(r[t]=i);return r}function V(e){return ze(e,B)}function Ve(e){let t=e.graph_hours??B.graph_hours,n=Be(e,B);for(let r of[`entities`,`entities_left`]){let i=e[r];i!==void 0&&(i.length===0?delete n[r]:n[r]=i.map(e=>Ue(e,t)))}let{type:r,...i}=n;return{type:r,...i}}function He(e,t){return ze(e,{...Le,graph_hours:t})}function Ue(e,t){let{entity:n,...r}=Be(e,{...Le,graph_hours:t});return{entity:e.entity??``,...r}}function We(e,t){return e.graph_hours??t.graph_hours}var Ge=[{name:`camera_entity`,required:!0,selector:{entity:{filter:{domain:`camera`,integration:`webcam_timelapse`}}}},{name:`title`,selector:{text:{}}},{name:`title_size`,selector:{select:{mode:`dropdown`,options:[`small`,`medium`,`large`].map(e=>({value:e,label:`editor.sizes.${e}`}))}}},{name:`show_name`,selector:{boolean:{}}}],Ke=[{id:`right`,icon:`mdi:dock-right`},{id:`left`,icon:`mdi:dock-left`},{id:`graphs`,icon:`mdi:chart-line`},{id:`timeline`,icon:`mdi:timeline-clock-outline`},{id:`playback`,icon:`mdi:play-circle-outline`}],qe={graphs:[{name:`show_graph`,selector:{boolean:{}}},{name:`graph_hours`,selector:{number:{min:1,max:336,mode:`slider`,unit_of_measurement:`h`}},visible:e=>e.show_graph}],timeline:[{name:`day_timeline`,selector:{boolean:{}}},{name:`show_dayticks`,selector:{boolean:{}}},{name:`show_sun`,selector:{boolean:{}}}],playback:[{name:`speed`,selector:{select:{mode:`dropdown`,options:z.map(e=>({value:e,label:`${e}x`}))}}},{name:`autoplay`,selector:{boolean:{}}},{name:`loop`,selector:{boolean:{}}},{name:`tap_fullscreen`,selector:{boolean:{}}},{name:`deflicker`,selector:{number:{min:0,max:100,step:5,mode:`slider`}}},{name:`show_export`,selector:{boolean:{}}}]},H={right:{rows:`entities`,title:`overlay_title`},left:{rows:`entities_left`,title:`overlay_title_left`}};function Je(e,t){return[{name:`entity`,required:!0,selector:{entity:{}}},{type:`grid`,schema:[{name:`name`,selector:{text:{}}},{name:`unit`,selector:{text:{}}}]},{name:`decimals`,selector:{number:{min:0,max:4,mode:`box`}}},{name:`show_icon`,selector:{boolean:{}}},{name:`graph`,selector:{boolean:{}}},...e.graph===!0&&t.show_graph?[{name:`graph_hours`,selector:{number:{min:1,max:8760,mode:`box`,unit_of_measurement:`h`}}}]:[]]}function Ye(e,t,n){let r=V(t);switch(e){case`right`:case`left`:{let t=H[e],i=(r[t.rows]??[]).filter(e=>e.entity),a=i.length===0?n(`editor.summary.values_none`):i.length===1?n(`editor.summary.values_one`):n(`editor.summary.values_many`,String(i.length)),o=r[t.title]?.trim();return i.length>0&&o?`${o} · ${a}`:a}case`graphs`:return r.show_graph?n(`editor.summary.graph_window`,String(r.graph_hours)):n(`editor.summary.hidden`);case`timeline`:{let e=[r.show_dayticks?n(`editor.summary.day_marks`):null,r.show_sun?n(`editor.summary.nights`):null].filter(e=>e!==null);return[r.day_timeline?n(`editor.summary.one_day`):n(`editor.summary.whole_archive`),e.length>0?e.join(` · `):n(`editor.summary.no_marks`)].join(` · `)}case`playback`:return[`${r.speed}x`,r.autoplay?n(`editor.summary.autoplay`):null,r.loop?n(`editor.summary.loops`):null,r.show_export?n(`editor.summary.export_on`):n(`editor.summary.export_off`)].filter(e=>e!==null).join(` · `)}}var Xe={en:{common:{entity_unavailable:`Entity not available: {entity}`},empty:{no_frames:`No frames archived yet.`,first_soon:`The first one appears at the next capture.`,frame_failed:`This frame could not be loaded.`,index_failed:`Could not load the timeline.`},badge:{live:`LIVE`,gap:`NO IMAGE`},controls:{play:`Play`,pause:`Pause`,previous:`Previous frame`,next:`Next frame`,speed:`Playback speed {v}x`,now:`Jump to now`,previous_day:`Previous day`,next_day:`Next day`,day:`Day`,fullscreen_close:`Close full screen`,loop_on:`Repeat the day`,loop_off:`Stop at the end of the day`},track:{label:`Timeline position`},spark:{range:`Range {v}`,flat:`No change`},error:{no_camera:`You need to pick a camera in the card configuration.`},editor:{camera_entity:`Camera`,title:`Title`,show_dayticks:`Show day markers`,show_graph:`Show graphs`,show_sun:`Mark night`,autoplay:`Play automatically`,speed:`Speed`,graph_hours:`Graph window`,overlay_right_hint:`Values shown over the image are read at the moment you scrub to, not the current ones.`,overlay_left_hint:`A second block on the other side of the picture. Leave it empty for one block on the right.`,add_entity:`Add entity`,entity:`Entity`,name:`Label`,unit:`Unit`,decimals:`Decimals`,color:`Colour`,graph:`Graph`,move_up:`Move up`,move_down:`Move down`,remove:`Remove`,helper:{camera_entity:`Only cameras created by this integration have an archive to scrub.`,graph_hours:`How much history the sparkline shows around the playhead.`,autoplay:`Ignored when your system asks for reduced motion.`,deflicker:`Evens out cloud-driven brightness jumps during playback. 0 turns it off.`,overlay_title:`Shown above the readings. Leave empty for no heading.`,overlay_title_left:`Shown above the readings. Leave empty for no heading.`,show_sun:`Shades the hours between sunset and sunrise on the timeline and the graphs, using your Home Assistant location.`,show_export:`Adds an export button to the player bar. The video is rendered by Home Assistant and saved to the media folder.`,day_timeline:`The scrubber covers the chosen day, with a date picker and day arrows. Off: one scrubber across the whole archive.`,loop:`At the end of the day (or the archive) playback starts again from its first frame.`,tap_fullscreen:`Off: a tap on the picture opens the camera's dialog.`,show_name:`Shown when no title is set.`},deflicker:`Smooth brightness`,show_icon:`Show icon`,overlay_title:`Heading`,overlay_title_left:`Heading`,show_export:`Offer video export`,groups:{right:`Readings on the right`,left:`Readings on the left`,graphs:`Graphs`,timeline:`Timeline`,playback:`Playback`},summary:{values_none:`No readings`,values_one:`1 reading`,values_many:`{v} readings`,graph_window:`{v} h of history`,hidden:`Hidden`,day_marks:`Day markers`,nights:`Nights shaded`,no_marks:`No markers`,autoplay:`Plays automatically`,export_on:`Video export`,export_off:`No video export`,one_day:`One day`,whole_archive:`Whole archive`,loops:`Loops`},new_entity:`New entity`,color_default:`Theme accent colour`,color_reset:`Use default colour`,row_helper:{show_icon:`Uses the entity's own icon from Home Assistant.`,graph_hours:`Follows the card's graph window unless you change it.`},day_timeline:`One day at a time`,loop:`Loop`,tap_fullscreen:`Tap for full screen`,title_size:`Title size`,show_name:`Show the camera name`,sizes:{small:`Small`,medium:`Medium`,large:`Large`}},actions:{show_camera:`Show camera details`,show_entity:`Show details for {v}`,hide_readings:`Hide readings`,show_readings:`Show readings`,show_fullscreen:`Show full screen`},export:{open:`Export video`,close:`Close export`,from:`From`,to:`To`,start_here:`Start at this frame`,end_here:`End at this frame`,preset_hours:`Last {v} h`,preset_days:`Last {v} d`,preset_all:`Everything`,fps:`Frames per second`,timestamp:`Date and time`,readings:`Sensor readings`,summary_empty:`No frames in this range.`,start:`Export`,cancel:`Cancel`,preparing:`Preparing…`,running:`Encoding frame {done} of {total}`,done:`Video ready`,saved:`Saved as {v}`,watch:`Watch`,download:`Download`,player:`Exported video`,close_video:`Close video`,cancelled:`Export cancelled.`,band:`Range selected for export`,error:{export_running:`An export is already running for this camera.`,export_no_frames:`There are no frames in that range.`,export_bad_range:`The end of the range is before its start.`,export_cancelled:`Export cancelled.`,export_low_disk:`There is not enough free space in the media folder.`,export_ffmpeg_missing:`ffmpeg was not found on this Home Assistant, so the video could not be encoded.`,export_ffmpeg_failed:`ffmpeg could not encode the video. The Home Assistant log has the details.`,export_failed:`The export failed. The Home Assistant log has the details.`,entry_not_loaded:`This camera is not loaded right now. Try again once it has started.`,unknown:`The export could not be started.`},size:`Size`,size_value:`{v} % of the width`,position:`Position`,block_left:`Left block`,block_right:`Right block`,positions:{left:`Left`,right:`Right`,top:`Top`,bottom:`Bottom`},folder:`Videos are saved in {v}`,browse:`Open in media browser`,every:`Frames used`,every_all:`All`,every_n:`1 in {v}`,every_hint:`The timelapse runs faster, the video gets shorter and the file smaller.`,format:`Format`,aspects:{native:`As camera`,"16_9":`Landscape`,"9_16":`Portrait`,"1_1":`Square`},format_native:`The video keeps the camera's shape.`,format_same:`Matches the camera's shape, so nothing is cropped.`,format_crop:`Only the camera picture is cropped. The date and readings are laid out again in the new shape. Drag the frame in the picture to move the crop.`,crop:`Crop position`,crop_center:`Center`,crop_middle:`Middle`,soft_crop:`This crop is only {v} pixels and looks soft on a phone. For a sharper video, pick a larger width under “Resize to” in the camera's settings.`,sizes_hint:`This format keeps its own sizes, so the readings stay legible on a phone.`,frames:`Frames`,length:`Length`,file_size:`File size`,about:`about {v}`,size_estimate:`Estimated: between {low} and {high}. A lot of movement in the picture makes the file larger.`,low_disk:`Only {v} is free in the media folder. Choose a shorter range or fewer frames.`}},de:{common:{entity_unavailable:`Entität nicht verfügbar: {entity}`},empty:{no_frames:`Noch keine Bilder gespeichert.`,first_soon:`Das erste erscheint bei der nächsten Aufnahme.`,frame_failed:`Dieses Bild konnte nicht geladen werden.`,index_failed:`Die Zeitleiste konnte nicht geladen werden.`},badge:{live:`LIVE`,gap:`KEIN BILD`},controls:{play:`Abspielen`,pause:`Pause`,previous:`Vorheriges Bild`,next:`Nächstes Bild`,speed:`Wiedergabegeschwindigkeit {v}x`,now:`Zur Gegenwart springen`,previous_day:`Vorheriger Tag`,next_day:`Nächster Tag`,day:`Tag`,fullscreen_close:`Vollbild schließen`,loop_on:`Tag wiederholen`,loop_off:`Am Ende des Tages anhalten`},track:{label:`Position auf der Zeitleiste`},spark:{range:`Spanne {v}`,flat:`Unverändert`},error:{no_camera:`Bitte wähle in der Kartenkonfiguration eine Kamera aus.`},editor:{camera_entity:`Kamera`,title:`Titel`,show_dayticks:`Tagesmarkierungen anzeigen`,show_graph:`Diagramme anzeigen`,show_sun:`Nacht markieren`,autoplay:`Automatisch abspielen`,speed:`Geschwindigkeit`,graph_hours:`Diagramm-Zeitraum`,overlay_right_hint:`Die Werte über dem Bild gehören zu dem Zeitpunkt, zu dem du scrollst – nicht zur Gegenwart.`,overlay_left_hint:`Ein zweiter Block auf der anderen Seite des Bildes. Leer lassen, dann bleibt es bei einem Block rechts.`,add_entity:`Entität hinzufügen`,entity:`Entität`,name:`Bezeichnung`,unit:`Einheit`,decimals:`Nachkommastellen`,color:`Farbe`,graph:`Diagramm`,move_up:`Nach oben`,move_down:`Nach unten`,remove:`Entfernen`,helper:{camera_entity:`Nur Kameras dieser Integration haben ein Archiv zum Durchblättern.`,graph_hours:`Wie viel Verlauf die Sparkline rund um die Position zeigt.`,autoplay:`Wird ignoriert, wenn dein System reduzierte Bewegung anfordert.`,deflicker:`Gleicht wolkenbedingte Helligkeitssprünge bei der Wiedergabe aus. 0 schaltet es ab.`,overlay_title:`Wird über den Messwerten angezeigt. Leer lassen für keine Überschrift.`,overlay_title_left:`Wird über den Messwerten angezeigt. Leer lassen für keine Überschrift.`,show_sun:`Hinterlegt die Stunden zwischen Sonnenuntergang und Sonnenaufgang in der Zeitleiste und in den Diagrammen, nach dem Standort deines Home Assistant.`,show_export:`Fügt der Wiedergabeleiste eine Export-Schaltfläche hinzu. Das Video wird von Home Assistant gerendert und im Medienordner gespeichert.`,day_timeline:`Der Zeitregler umfasst den gewählten Tag, mit Datumsauswahl und Tagespfeilen. Aus: ein Zeitregler über das ganze Archiv.`,loop:`Am Ende des Tages (oder des Archivs) beginnt die Wiedergabe wieder beim ersten Bild.`,tap_fullscreen:`Aus: Antippen des Bildes öffnet den Dialog der Kamera.`,show_name:`Wird gezeigt, wenn kein Titel gesetzt ist.`},deflicker:`Helligkeit glätten`,show_icon:`Symbol anzeigen`,overlay_title:`Überschrift`,overlay_title_left:`Überschrift`,show_export:`Videoexport anbieten`,groups:{right:`Messwerte rechts`,left:`Messwerte links`,graphs:`Diagramme`,timeline:`Zeitleiste`,playback:`Wiedergabe`},summary:{values_none:`Keine Werte`,values_one:`1 Wert`,values_many:`{v} Werte`,graph_window:`{v} h Verlauf`,hidden:`Ausgeblendet`,day_marks:`Tagesmarkierungen`,nights:`Nächte markiert`,no_marks:`Ohne Markierungen`,autoplay:`Startet automatisch`,export_on:`Videoexport`,export_off:`Ohne Videoexport`,one_day:`Ein Tag`,whole_archive:`Ganzes Archiv`,loops:`Endlos`},new_entity:`Neue Entität`,color_default:`Akzentfarbe des Designs`,color_reset:`Standardfarbe verwenden`,row_helper:{show_icon:`Verwendet das Symbol der Entität aus Home Assistant.`,graph_hours:`Folgt dem Diagramm-Zeitraum der Karte, solange du ihn hier nicht änderst.`},day_timeline:`Ein Tag auf einmal`,loop:`Endlos abspielen`,tap_fullscreen:`Antippen für Vollbild`,title_size:`Titelgröße`,show_name:`Kameranamen zeigen`,sizes:{small:`Klein`,medium:`Mittel`,large:`Groß`}},actions:{show_camera:`Kameradetails anzeigen`,show_entity:`Details für {v} anzeigen`,hide_readings:`Messwerte ausblenden`,show_readings:`Messwerte einblenden`,show_fullscreen:`Im Vollbild zeigen`},export:{open:`Video exportieren`,close:`Export schließen`,from:`Von`,to:`Bis`,start_here:`Bei diesem Bild beginnen`,end_here:`Bei diesem Bild enden`,preset_hours:`Letzte {v} h`,preset_days:`Letzte {v} T`,preset_all:`Alles`,fps:`Bilder pro Sekunde`,timestamp:`Datum und Uhrzeit`,readings:`Sensorwerte`,summary_empty:`Keine Bilder in diesem Zeitraum.`,start:`Exportieren`,cancel:`Abbrechen`,preparing:`Wird vorbereitet…`,running:`Bild {done} von {total} wird kodiert`,done:`Video fertig`,saved:`Gespeichert als {v}`,watch:`Ansehen`,download:`Herunterladen`,player:`Exportiertes Video`,close_video:`Video schließen`,cancelled:`Export abgebrochen.`,band:`Für den Export gewählter Zeitraum`,error:{export_running:`Für diese Kamera läuft bereits ein Export.`,export_no_frames:`In diesem Zeitraum gibt es keine Bilder.`,export_bad_range:`Das Ende des Zeitraums liegt vor seinem Anfang.`,export_cancelled:`Export abgebrochen.`,export_low_disk:`Im Medienordner ist nicht genug Speicherplatz frei.`,export_ffmpeg_missing:`ffmpeg wurde auf diesem Home Assistant nicht gefunden, daher konnte das Video nicht kodiert werden.`,export_ffmpeg_failed:`ffmpeg konnte das Video nicht kodieren. Details stehen im Home-Assistant-Protokoll.`,export_failed:`Der Export ist fehlgeschlagen. Details stehen im Home-Assistant-Protokoll.`,entry_not_loaded:`Diese Kamera ist gerade nicht geladen. Versuche es erneut, sobald sie gestartet ist.`,unknown:`Der Export konnte nicht gestartet werden.`},size:`Größe`,size_value:`{v} % der Breite`,position:`Position`,block_left:`Linker Block`,block_right:`Rechter Block`,positions:{left:`Links`,right:`Rechts`,top:`Oben`,bottom:`Unten`},folder:`Videos werden gespeichert in {v}`,browse:`Im Medienbrowser öffnen`,every:`Verwendete Bilder`,every_all:`Alle`,every_n:`Jedes {v}.`,every_hint:`Der Zeitraffer läuft schneller, das Video wird kürzer und die Datei kleiner.`,format:`Format`,aspects:{native:`Wie Kamera`,"16_9":`Querformat`,"9_16":`Hochformat`,"1_1":`Quadrat`},format_native:`Das Video behält das Format der Kamera.`,format_same:`Entspricht dem Format der Kamera, es wird nichts zugeschnitten.`,format_crop:`Nur das Kamerabild wird zugeschnitten. Datum und Sensorwerte ordnen sich im neuen Format neu an. Zieh den Rahmen im Bild, um den Ausschnitt zu verschieben.`,crop:`Bildausschnitt`,crop_center:`Zentrieren`,crop_middle:`Mitte`,soft_crop:`Dieser Ausschnitt hat nur {v} Pixel und wirkt am Handy unscharf. Für schärfere Videos wähle in den Einstellungen der Kamera unter „Verkleinern auf“ eine größere Breite.`,sizes_hint:`Dieses Format merkt sich eigene Größen, damit die Werte auch am Handy lesbar bleiben.`,frames:`Bilder`,length:`Länge`,file_size:`Dateigröße`,about:`etwa {v}`,size_estimate:`Geschätzt: zwischen {low} und {high}. Viel Bewegung im Bild macht die Datei größer.`,low_disk:`Im Medienordner sind nur {v} frei. Wähle einen kürzeren Zeitraum oder weniger Bilder.`}}};function Ze(e,t){let n=e.split(`.`).reduce((e,t)=>{if(e&&typeof e==`object`&&t in e)return e[t]},t);return typeof n==`string`?n:void 0}function U(e,t,n=``,r=``){let i=Xe[(t??`en`).toLowerCase().split(/[-_]/)[0]??`en`]??Xe.en??{},a=Xe.en??{},o=Ze(e,i);return o===void 0&&(o=Ze(e,a)),o===void 0&&(o=e),n!==``&&r!==``&&(o=o.replace(n,r)),o}function W(e,t,n,r){var i=arguments.length,a=i<3?t:r===null?r=Object.getOwnPropertyDescriptor(t,n):r,o;if(typeof Reflect==`object`&&typeof Reflect.decorate==`function`)a=Reflect.decorate(e,t,n,r);else for(var s=e.length-1;s>=0;s--)(o=e[s])&&(a=(i<3?o(a):i>3?o(t,n,a):o(t,n))||a);return i>3&&a&&Object.defineProperty(t,n,a),a}var Qe=e=>e===`right`||e===`left`,G=class extends I{constructor(...e){super(...e),this.open=/* @__PURE__ */ new Set,this.panels=customElements.get(`ha-expansion-panel`)!==void 0,this.accent=`#03a9f4`,this.t=(e,t)=>{let n=U(e,this.uiLanguage);return t===void 0?n:n.replace(`{v}`,t)},this.computeLabel=e=>{let t=this.hass?.localize?.(`ui.panel.lovelace.editor.card.generic.${e.name}`);if(t)return t;let n=this.t(`editor.${e.name}`);return n.startsWith(`editor.`)?e.name:n},this.helperFrom=e=>t=>{let n=`${e}.${t.name}`,r=this.t(n);return r===n?void 0:r},this.computeHelper=this.helperFrom(`editor.helper`),this.computeRowHelper=this.helperFrom(`editor.row_helper`)}static{this.styles=Ie}setConfig(e){this.config=e}firstUpdated(){let e=getComputedStyle(this).getPropertyValue(`--primary-color`).trim();/^#[0-9a-f]{6}$/i.test(e)&&(this.accent=e)}connectedCallback(){super.connectedCallback(),this.panels||customElements.whenDefined(`ha-expansion-panel`).then(()=>{this.panels=!0})}get uiLanguage(){return this.hass?.locale?.language??this.hass?.language??`en`}emit(e){this.dispatchEvent(new CustomEvent(`config-changed`,{detail:{config:e},bubbles:!0,composed:!0}))}applyChanges(e){let t=Ve({...this.config,...e});this.config=t,this.emit(t)}renderForm(e){let t=V(this.config),n=e.filter(e=>!e.visible||e.visible(t));if(n.length===0)return N;let r=Object.fromEntries(n.map(e=>[e.name,t[e.name]])),i=n.map(({name:e,selector:t,required:n})=>({name:e,selector:this.localiseSelector(t),required:n}));return j`<ha-form
       .hass=${this.hass}
       .data=${r}
       .schema=${i}
@@ -2004,117 +1375,115 @@ var Pe=(e,t,n)=>(n.configurable=!0,n.enumerable=!0,Reflect.decorate&&typeof t!=`
         aria-disabled=${this._busy?`true`:N}
         @click=${n?this._onHide:this._onReload}
       >${r}</button>
-    </div>`}static{this.styles=o`
-    :host {
-      display: block;
-      container: rz-version-banner / inline-size;
-    }
-    :host([hidden]) {
-      display: none;
-    }
-    .banner {
-      --rz-vb-tint: color-mix(in srgb, var(--warning-color, #ffa600) 14%, transparent);
-      --rz-vb-mark: color-mix(
-        in srgb,
-        var(--warning-color, #ffa600) 50%,
-        var(--primary-text-color, #212121)
-      );
-      display: grid;
-      grid-template-columns: var(--rz-vb-columns, minmax(0, 1fr) auto);
-      align-items: center;
-      gap: var(--ha-space-2, 8px) var(--ha-space-3, 12px);
-      margin: var(--rz-vb-margin, var(--ha-space-2, 8px));
-      padding: var(--rz-vb-padding, var(--ha-space-2, 8px) var(--ha-space-2, 8px) var(--ha-space-2, 8px) var(--ha-space-3, 12px));
-      border: 1px solid transparent;
-      border-radius: max(4px, calc(var(--ha-card-border-radius, 12px) - var(--ha-space-2, 8px)));
-      background-color: var(--card-background-color, #fff);
-      background-image: linear-gradient(var(--rz-vb-tint), var(--rz-vb-tint));
-      color: var(--primary-text-color, #212121);
-      font-size: var(--ha-font-size-m, 14px);
-      line-height: 1.43;
-    }
-    .body {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--ha-space-3, 12px);
-      min-inline-size: 0;
-    }
-    .icon {
-      flex: none;
-      inline-size: 24px;
-      block-size: 24px;
-      margin-block: -2px;
-      display: var(--rz-vb-icon, block);
-      color: var(--rz-vb-mark);
-      fill: currentColor;
-    }
-    .message {
-      margin: 0;
-      min-inline-size: 0;
-      overflow-wrap: break-word;
-      hyphens: var(--rz-vb-hyphens, manual);
-      text-wrap: pretty;
-    }
-    .action {
-      justify-self: var(--rz-vb-action-align, end);
-      min-block-size: 40px;
-      margin-inline-start: var(--rz-vb-action-indent, 0);
-      padding: var(--rz-vb-action-padding, 0 var(--ha-space-4, 16px));
-      border: 1px solid currentColor;
-      border-radius: var(--ha-border-radius-pill, 9999px);
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      font-weight: var(--ha-font-weight-medium, 500);
-      white-space: var(--rz-vb-action-wrap, nowrap);
-      cursor: pointer;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .action:hover {
-      background: color-mix(in srgb, currentColor 8%, transparent);
-    }
-    .action:active {
-      background: color-mix(in srgb, currentColor 16%, transparent);
-    }
-    .action[aria-disabled="true"] {
-      cursor: progress;
-    }
-    .action:focus-visible {
-      outline: 2px solid currentColor;
-      outline-offset: 2px;
-    }
-    @container rz-version-banner (inline-size < 400px) {
-      .stuck {
-        --rz-vb-columns: minmax(0, 1fr);
-        --rz-vb-action-align: start;
-        --rz-vb-action-indent: calc(24px + var(--ha-space-3, 12px));
-      }
-    }
-    @container rz-version-banner (inline-size < 340px) {
-      .banner {
-        --rz-vb-columns: minmax(0, 1fr);
-        --rz-vb-action-align: start;
-        --rz-vb-action-indent: calc(24px + var(--ha-space-3, 12px));
-      }
-    }
-    @container rz-version-banner (inline-size < 180px) {
-      .banner {
-        --rz-vb-margin: var(--ha-space-1, 4px);
-        --rz-vb-padding: var(--ha-space-2, 8px);
-        --rz-vb-icon: none;
-        --rz-vb-hyphens: auto;
-        --rz-vb-action-align: stretch;
-        --rz-vb-action-indent: 0px;
-        --rz-vb-action-padding: 0 var(--ha-space-2, 8px);
-        --rz-vb-action-wrap: normal;
-      }
-    }
-    @media (forced-colors: active) {
-      .icon {
-        color: CanvasText;
-      }
-    }
-  `}};customElements.get(xr)||customElements.define(xr,Gr);function Kr(e,t){return t.preview||!e?N:j`<rz-version-banner-r1
+    </div>`}static{this.styles=o`:host {
+display: block;
+container: rz-version-banner / inline-size;
+}
+:host([hidden]) {
+display: none;
+}
+.banner {
+--rz-vb-tint: color-mix(in srgb, var(--warning-color, #ffa600) 14%, transparent);
+--rz-vb-mark: color-mix(
+in srgb,
+var(--warning-color, #ffa600) 50%,
+var(--primary-text-color, #212121)
+);
+display: grid;
+grid-template-columns: var(--rz-vb-columns, minmax(0, 1fr) auto);
+align-items: center;
+gap: var(--ha-space-2, 8px) var(--ha-space-3, 12px);
+margin: var(--rz-vb-margin, var(--ha-space-2, 8px));
+padding: var(--rz-vb-padding, var(--ha-space-2, 8px) var(--ha-space-2, 8px) var(--ha-space-2, 8px) var(--ha-space-3, 12px));
+border: 1px solid transparent;
+border-radius: max(4px, calc(var(--ha-card-border-radius, 12px) - var(--ha-space-2, 8px)));
+background-color: var(--card-background-color, #fff);
+background-image: linear-gradient(var(--rz-vb-tint), var(--rz-vb-tint));
+color: var(--primary-text-color, #212121);
+font-size: var(--ha-font-size-m, 14px);
+line-height: 1.43;
+}
+.body {
+display: flex;
+align-items: flex-start;
+gap: var(--ha-space-3, 12px);
+min-inline-size: 0;
+}
+.icon {
+flex: none;
+inline-size: 24px;
+block-size: 24px;
+margin-block: -2px;
+display: var(--rz-vb-icon, block);
+color: var(--rz-vb-mark);
+fill: currentColor;
+}
+.message {
+margin: 0;
+min-inline-size: 0;
+overflow-wrap: break-word;
+hyphens: var(--rz-vb-hyphens, manual);
+text-wrap: pretty;
+}
+.action {
+justify-self: var(--rz-vb-action-align, end);
+min-block-size: 40px;
+margin-inline-start: var(--rz-vb-action-indent, 0);
+padding: var(--rz-vb-action-padding, 0 var(--ha-space-4, 16px));
+border: 1px solid currentColor;
+border-radius: var(--ha-border-radius-pill, 9999px);
+background: transparent;
+color: inherit;
+font: inherit;
+font-weight: var(--ha-font-weight-medium, 500);
+white-space: var(--rz-vb-action-wrap, nowrap);
+cursor: pointer;
+-webkit-tap-highlight-color: transparent;
+}
+.action:hover {
+background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.action:active {
+background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.action[aria-disabled="true"] {
+cursor: progress;
+}
+.action:focus-visible {
+outline: 2px solid currentColor;
+outline-offset: 2px;
+}
+@container rz-version-banner (inline-size < 400px) {
+.stuck {
+--rz-vb-columns: minmax(0, 1fr);
+--rz-vb-action-align: start;
+--rz-vb-action-indent: calc(24px + var(--ha-space-3, 12px));
+}
+}
+@container rz-version-banner (inline-size < 340px) {
+.banner {
+--rz-vb-columns: minmax(0, 1fr);
+--rz-vb-action-align: start;
+--rz-vb-action-indent: calc(24px + var(--ha-space-3, 12px));
+}
+}
+@container rz-version-banner (inline-size < 180px) {
+.banner {
+--rz-vb-margin: var(--ha-space-1, 4px);
+--rz-vb-padding: var(--ha-space-2, 8px);
+--rz-vb-icon: none;
+--rz-vb-hyphens: auto;
+--rz-vb-action-align: stretch;
+--rz-vb-action-indent: 0px;
+--rz-vb-action-padding: 0 var(--ha-space-2, 8px);
+--rz-vb-action-wrap: normal;
+}
+}
+@media (forced-colors: active) {
+.icon {
+color: CanvasText;
+}
+}`}};customElements.get(xr)||customElements.define(xr,Gr);function Kr(e,t){return t.preview||!e?N:j`<rz-version-banner-r1
     .hass=${e}
     .domain=${t.domain}
     .version=${t.version}
