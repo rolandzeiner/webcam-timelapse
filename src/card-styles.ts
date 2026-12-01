@@ -687,7 +687,6 @@ export const cardStyles = css`
     color: var(--wtl-text);
     font: inherit;
     font-size: var(--ha-font-size-m, 14px);
-    color-scheme: light dark;
   }
 
   .date:focus-visible,

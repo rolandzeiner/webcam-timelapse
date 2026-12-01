@@ -553,13 +553,22 @@ export class WebcamTimelapseCard extends LitElement {
       ...entities.map((row) => row.graph_hours ?? 0),
     );
 
+    // Retention 0 has no age limit, so the archive's own age decides
+    // how far back the readings have to reach.
+    const spanDays =
+      this.index.retention_days > 0
+        ? this.index.retention_days
+        : this.index.t0 === null
+          ? 14
+          : Math.ceil((Date.now() / 1000 - this.index.t0) / 86_400);
+
     this.history = await fetchOverlayHistory(
       this.hass,
       entities.map((row) => row.entity),
       {
         // Cover the whole archive so scrubbing to the oldest frame still
         // resolves a reading; +1 day of slack for the retention boundary.
-        days: (this.index.retention_days || 14) + 1 + Math.ceil(graphHours / 48),
+        days: spanDays + 1 + Math.ceil(graphHours / 48),
         timeAttributes,
       },
     );
@@ -1634,6 +1643,10 @@ export class WebcamTimelapseCard extends LitElement {
     } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       this.stepBy(event.key === "ArrowLeft" ? -1 : 1);
+    } else if (event.key === "Tab") {
+      // The layer is modal and holds nothing else to focus: Tab would
+      // otherwise walk on through the dashboard hidden behind it.
+      event.preventDefault();
     }
   };
 
