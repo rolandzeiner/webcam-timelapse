@@ -9,8 +9,9 @@ Two limits, both "oldest goes first":
 
 * One camera's own size cap, alongside its keep-days retention: whichever
   is reached first wins.
-* The rule across all cameras: keep a share of the disk free, and
-  optionally the archives under a total cap. Whole days go, oldest first,
+* The rule across all cameras: keep a share of the disk free, keep all
+  archives together under a total cap, or both (each is off at 0, the
+  default). Whole days go, oldest first,
   from every camera at once, the way a person clearing space would — one
   camera's archive is not eaten away while another keeps a month.
 """
@@ -20,12 +21,12 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-GIB = 1024**3
+GB = 1000**3
 
 
 def gb_to_bytes(gb: float) -> int:
-    """A size in GB (GiB, as disks and Home Assistant show it) in bytes."""
-    return int(gb * GIB)
+    """A size in GB, decimal like Home Assistant's own GB and MB, in bytes."""
+    return int(gb * GB)
 
 
 def prune_to_size(
@@ -34,8 +35,8 @@ def prune_to_size(
     """Oldest slots to delete so the archive fits in ``max_bytes``.
 
     ``frames`` is ``(slot, size)``, oldest first. ``extra_bytes`` is
-    what the archive holds besides frames (the luminance log) and is
-    counted but never deleted here. The newest frame is always kept: a
+    whatever else the caller counts against the cap besides these frames;
+    it is counted, never deleted here. The newest frame is always kept: a
     cap smaller than one frame must not leave the camera with nothing to
     show. ``max_bytes`` of 0 or less means no cap.
     """
@@ -61,6 +62,7 @@ class DiskPlan:
     deletions: dict[str, list[int]] = field(default_factory=dict)
     #: Local days given up, oldest first.
     days: list[str] = field(default_factory=list)
+    #: Bytes the deletions free.
     freed: int = 0
     #: Whether the limits hold once the deletions are done.
     satisfied: bool = True

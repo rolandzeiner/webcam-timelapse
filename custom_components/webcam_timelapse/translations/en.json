@@ -508,7 +508,7 @@
         "step": {
           "confirm": {
             "title": "Old webcam frames were deleted to free disk space",
-            "description": "The disk space rule deleted the frames of {days} ({freed_mb} MB) from every camera. To keep more footage, change the rule under Disk space in any camera's options."
+            "description": "The disk space rule deleted the frames of {days} ({freed_mb} MB). To keep more footage, change the rule under Disk space in any camera's options."
           }
         }
       }

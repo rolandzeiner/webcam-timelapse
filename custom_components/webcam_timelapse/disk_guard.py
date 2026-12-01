@@ -6,10 +6,12 @@ for the integration (``.storage/webcam_timelapse.disk_guard``) and edited
 from the *Disk space (all cameras)* section of any camera's options; the
 values are the same whichever camera they are opened from.
 
-Every ``CHECK_INTERVAL`` the guard measures every loaded camera's archive
-and the disk under it, asks ``disk_policy.plan_low_disk`` what has to
-go, and then either deletes those days (``delete_oldest``) or holds
-every capture until there is room again (``stop_capture``). Either way a
+While both limits are 0 (the default) the rule is off and nothing is
+measured. Otherwise, every ``CHECK_INTERVAL`` and right after the settings
+change, the guard measures every loaded camera's archive and the disk under
+it, asks ``disk_policy.plan_low_disk`` what has to go, and then either
+deletes those days (``delete_oldest``) or holds every capture until there
+is room again (``stop_capture``). Either way a
 Repairs issue says so, because footage that disappears or stops arriving
 without a word looks like a bug.
 """
@@ -162,7 +164,11 @@ class DiskGuard:
         ]
 
     async def async_check(self) -> DiskPlan | None:
-        """Run the rule once; returns the plan of the fullest disk."""
+        """Run the rule once.
+
+        Returns the plan of the first disk over a limit (an empty plan if
+        none is), or None when the rule is off or no camera is loaded.
+        """
         cameras = self._cameras()
         if not cameras:
             return None
@@ -182,10 +188,12 @@ class DiskGuard:
         def day_of(slot: int) -> str:
             return datetime.fromtimestamp(slot, tz).date().isoformat()
 
-        def _work() -> tuple[DiskPlan, dict[str, list[int]]]:
+        def _work() -> tuple[DiskPlan, dict[str, list[int]], DiskPlan]:
             # Archives grouped by the disk they are on: the free share is a
             # property of a disk, and a camera stored on a USB drive must
-            # not lose frames because the system disk is full.
+            # not lose frames because the system disk is full. That holds
+            # for deleting only: stop_capture holds every camera, whichever
+            # disk is full, because capture_blocked is one flag.
             groups: dict[int, dict[str, Any]] = {}
             for camera in cameras:
                 group = groups.setdefault(
@@ -197,6 +205,8 @@ class DiskGuard:
                 )
             worst = DiskPlan()
             deleted: dict[str, list[int]] = {}
+            # What went, summed over every disk that lost frames.
+            pruned = DiskPlan()
             for group in groups.values():
                 free, total = disk_usage(group["path"])
                 plan = plan_low_disk(
@@ -219,15 +229,17 @@ class DiskGuard:
                             camera.frames_dir, slots, max(slots) + 1
                         )
                         deleted.setdefault(entry_id, []).extend(gone)
-            return worst, deleted
+                    pruned.days = sorted({*pruned.days, *plan.days})
+                    pruned.freed += plan.freed
+            return worst, deleted, pruned
 
-        plan, deleted = await self.hass.async_add_executor_job(_work)
+        plan, deleted, pruned = await self.hass.async_add_executor_job(_work)
         self.last_plan = plan
 
         stop = settings[CONF_LOW_DISK_ACTION] == LOW_DISK_STOP
         self._set_blocked(plan.needed and stop)
         if deleted:
-            self._report_pruned(plan)
+            self._report_pruned(pruned)
             for camera in cameras:
                 if camera.config_entry.entry_id in deleted:
                     await camera.async_request_refresh()
@@ -260,9 +272,9 @@ class DiskGuard:
     def _report_pruned(self, plan: DiskPlan) -> None:
         days = ", ".join(plan.days)
         _LOGGER.warning(
-            "Low disk space: deleted the frames of %s (%d MB) from every camera",
+            "Low disk space: deleted the frames of %s (%d MB)",
             days,
-            plan.freed // (1024 * 1024),
+            plan.freed // 1_000_000,
         )
         # Fixable only in the sense of "acknowledge": the repair flow just
         # closes it. A plain warning would stay up for good after the
@@ -277,6 +289,6 @@ class DiskGuard:
             translation_key=ISSUE_PRUNED,
             translation_placeholders={
                 "days": days,
-                "freed_mb": str(plan.freed // (1024 * 1024)),
+                "freed_mb": str(plan.freed // 1_000_000),
             },
         )

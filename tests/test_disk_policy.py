@@ -48,8 +48,8 @@ def test_the_newest_frame_always_stays() -> None:
     assert prune_to_size(archive, 0, 1) == [slot for slot, _ in archive[:-1]]
 
 
-def test_gb_are_binary() -> None:
-    assert gb_to_bytes(1.5) == 1536 * MB
+def test_gb_are_decimal_like_home_assistants() -> None:
+    assert gb_to_bytes(1.5) == 1_500_000_000
 
 
 # --- the rule across all cameras ---------------------------------------------
@@ -79,8 +79,9 @@ def test_nothing_happens_with_room_to_spare() -> None:
 
 
 def test_whole_days_go_oldest_first_from_every_camera() -> None:
-    # 10 MB free of 100 MB: 5 MB short of 15 %, so two days of camera a
-    # alone would do, but the oldest day goes from both cameras at once.
+    # 10 MB free of 100 MB: 5 MB short of 15 %. Days go oldest first across
+    # both cameras: d0 (only b, 2 MB) is not enough, so d1 goes from both
+    # (6 MB more).
     plan = plan_low_disk(
         {"a": frames(range(1, 4)), "b": frames(range(4), per_day=2)},
         free=10 * MB,

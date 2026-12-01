@@ -35,7 +35,7 @@ from custom_components.webcam_timelapse.disk_guard import (
     DiskGuard,
     get_guard,
 )
-from custom_components.webcam_timelapse.disk_policy import GIB
+from custom_components.webcam_timelapse.disk_policy import GB
 
 from .conftest import make_entry, setup_entry
 from .test_config_flow import options_input
@@ -198,7 +198,7 @@ async def test_the_total_cap(hass: HomeAssistant, two_cameras, disk: FakeDisk) -
     # 32 kB of frames against a 25 kB cap: one day of both cameras goes.
     # Saving the settings runs the check straight away.
     await guard_of(hass).async_update_settings(
-        {CONF_MIN_FREE_PERCENT: 0, CONF_TOTAL_CAP_GB: 25_000 / GIB}
+        {CONF_MIN_FREE_PERCENT: 0, CONF_TOTAL_CAP_GB: 25_000 / GB}
     )
     await hass.async_block_till_done()
     for frames_dir in disk.dirs:
@@ -288,7 +288,7 @@ async def test_a_camera_size_cap_drops_its_oldest_frames(
     disk: FakeDisk,
 ) -> None:
     freezer.move_to(NOW)
-    entry = make_entry(**{CONF_MAX_SIZE_GB: 10_000 / GIB})
+    entry = make_entry(**{CONF_MAX_SIZE_GB: 10_000 / GB})
     assert await setup_entry(hass, entry)
     coordinator = entry.runtime_data
     fill(coordinator.frames_dir, 4)  # 16 kB against a 10 kB cap

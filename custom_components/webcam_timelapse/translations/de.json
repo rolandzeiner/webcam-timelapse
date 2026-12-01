@@ -508,7 +508,7 @@
         "step": {
           "confirm": {
             "title": "Alte Webcam-Bilder wurden gelöscht, um Platz zu schaffen",
-            "description": "Die Speicherplatz-Regel hat die Bilder von {days} ({freed_mb} MB) bei allen Kameras gelöscht. Um mehr Aufnahmen zu behalten, ändere die Regel unter Speicherplatz in den Optionen einer Kamera."
+            "description": "Die Speicherplatz-Regel hat die Bilder von {days} ({freed_mb} MB) gelöscht. Um mehr Aufnahmen zu behalten, ändere die Regel unter Speicherplatz in den Optionen einer Kamera."
           }
         }
       }
