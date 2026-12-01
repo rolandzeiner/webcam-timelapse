@@ -33,7 +33,7 @@
               "max_width": "Bilder werden auf diese Breite verkleinert. Schmalere Bilder bleiben unverändert.",
               "quality": "Höhere Werte behalten mehr Details und brauchen mehr Speicher.",
               "live_refresh": "Wie oft die Kamera-Entität ein frisches Bild holt. 0 zeigt immer nur das zuletzt aufgenommene Bild.",
-              "frames_path": "Leer lassen, um die Bilder im Konfigurationsordner von Home Assistant zu speichern, wo Backups sie überspringen. Nicht in www: Diesen Ordner liefert Home Assistant ohne Anmeldung aus.",
+              "frames_path": "Leer lassen, um die Bilder im Konfigurationsordner von Home Assistant zu speichern, wo Backups sie überspringen. Sonst gib jeder Kamera einen eigenen, leeren Ordner, und nicht in www: Diesen Ordner liefert Home Assistant ohne Anmeldung aus.",
               "username": "Nur nötig, wenn die Kamera per HTTP-Basisauthentifizierung geschützt ist."
             }
           },
@@ -147,7 +147,8 @@
       "invalid_light": "Als Licht für die Aufnahme können nur Lichter und Schalter verwendet werden.",
       "invalid_light_window": "Das Zeitfenster muss zu unterschiedlichen Uhrzeiten beginnen und enden.",
       "invalid_active_window": "Die aktiven Zeiten beginnen und enden zur selben Uhrzeit.",
-      "frames_path_public": "Dieser Ordner liegt in www, das Home Assistant ohne Anmeldung unter /local/ ausliefert. Wähle einen Ordner außerhalb von www."
+      "frames_path_public": "Dieser Ordner liegt in www, das Home Assistant ohne Anmeldung unter /local/ ausliefert. Wähle einen Ordner außerhalb von www.",
+      "frames_path_shared": "Eine andere Kamera speichert ihre Bilder schon in diesem Ordner. Gib jeder Kamera einen eigenen Ordner."
     },
     "abort": {
       "already_configured": "Diese Bild-URL ist bereits eingerichtet.",
@@ -238,7 +239,8 @@
       "invalid_light": "Als Licht für die Aufnahme können nur Lichter und Schalter verwendet werden.",
       "invalid_light_window": "Das Zeitfenster muss zu unterschiedlichen Uhrzeiten beginnen und enden.",
       "invalid_active_window": "Die aktiven Zeiten beginnen und enden zur selben Uhrzeit.",
-      "frames_path_public": "Dieser Ordner liegt in www, das Home Assistant ohne Anmeldung unter /local/ ausliefert. Wähle einen Ordner außerhalb von www."
+      "frames_path_public": "Dieser Ordner liegt in www, das Home Assistant ohne Anmeldung unter /local/ ausliefert. Wähle einen Ordner außerhalb von www.",
+      "frames_path_shared": "Eine andere Kamera speichert ihre Bilder schon in diesem Ordner. Gib jeder Kamera einen eigenen Ordner."
     }
   },
   "selector": {
@@ -487,6 +489,9 @@
     },
     "export_failed": {
       "message": "Der Videoexport ist fehlgeschlagen: {error}"
+    },
+    "frames_path_shared": {
+      "message": "Den Speicherordner {path} nutzt schon {other}. Zwei Kameras in einem Ordner überschreiben gegenseitig ihre Bilder, deshalb startet diese Kamera nicht. Wähle in den Optionen der Kamera einen eigenen Ordner."
     }
   },
   "issues": {

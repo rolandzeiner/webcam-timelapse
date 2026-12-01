@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import UpdateFailed
@@ -733,3 +734,48 @@ async def test_the_default_storage_folder_raises_no_repair(
         ir.async_get(hass).async_get_issue(DOMAIN, f"frames_public_{entry.entry_id}")
         is None
     )
+
+
+async def test_a_frame_named_in_the_future_does_not_expire_the_archive(
+    hass: HomeAssistant, mock_fetch: AsyncMock
+) -> None:
+    """A clock that ran ahead must not push the retention window past now."""
+    entry = make_entry(**{CONF_RETENTION_DAYS: 14})
+    assert await setup_entry(hass, entry)
+    coordinator = entry.runtime_data
+
+    now_slot = frame_store.slot_for(dt_util.utcnow().timestamp(), coordinator.step)
+    expired = now_slot - 20 * 86400
+    recent = now_slot - 2 * 86400
+    future = now_slot + 365 * 86400
+    for slot in (expired, recent, future):
+        frame_store.write_frame(coordinator.frames_dir, slot, b"x")
+
+    await coordinator.async_refresh()
+
+    remaining = frame_store.scan_slots(coordinator.frames_dir)
+    assert recent in remaining
+    assert future in remaining
+    assert expired not in remaining
+
+
+async def test_a_second_camera_in_the_same_folder_does_not_start(
+    hass: HomeAssistant, mock_fetch: AsyncMock, tmp_path: Path
+) -> None:
+    """Saved before the forms refused it: the older camera keeps the folder."""
+    shared = str(tmp_path / "frames")
+    older = make_entry(
+        entry_id="01TESTENTRYID0000000000001",
+        unique_id="one",
+        **{CONF_FRAMES_PATH: shared},
+    )
+    newer = make_entry(
+        entry_id="01TESTENTRYID0000000000002",
+        unique_id="two",
+        **{CONF_FRAMES_PATH: shared},
+    )
+    assert await setup_entry(hass, older)
+    assert not await setup_entry(hass, newer)
+
+    assert older.state is ConfigEntryState.LOADED
+    assert newer.state is ConfigEntryState.SETUP_ERROR

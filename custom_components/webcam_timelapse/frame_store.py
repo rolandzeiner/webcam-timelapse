@@ -107,6 +107,11 @@ def in_public_www(folder: Path, www: Path) -> bool:
     return folder.resolve().is_relative_to(www.resolve())
 
 
+def same_folder(first: Path, second: Path) -> bool:
+    """Whether two paths resolve to the same folder."""
+    return first.resolve() == second.resolve()
+
+
 def frame_sizes(frames_dir: Path, slots: list[int]) -> list[tuple[int, int]]:
     """``(slot, size)`` for each of ``slots``, oldest first.
 

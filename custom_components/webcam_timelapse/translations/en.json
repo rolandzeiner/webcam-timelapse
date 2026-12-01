@@ -33,7 +33,7 @@
               "max_width": "Frames are scaled down to this width. Images already narrower are left alone.",
               "quality": "Higher keeps more detail and uses more disk.",
               "live_refresh": "How often the camera entity fetches a fresh image. Set to 0 to only ever show the last captured frame.",
-              "frames_path": "Leave empty to store frames inside Home Assistant's config folder, where backups skip them. Not inside www: Home Assistant serves that folder without login.",
+              "frames_path": "Leave empty to store frames inside Home Assistant's config folder, where backups skip them. Otherwise give each camera an empty folder of its own, and not inside www: Home Assistant serves that folder without login.",
               "username": "Only needed if the camera is behind HTTP basic authentication."
             }
           },
@@ -147,7 +147,8 @@
       "invalid_light": "Only lights and switches can be used as capture lights.",
       "invalid_light_window": "The time window has to start and end at different times.",
       "invalid_active_window": "The active hours start and end at the same time.",
-      "frames_path_public": "That folder is inside www, which Home Assistant serves without login at /local/. Choose a folder outside www."
+      "frames_path_public": "That folder is inside www, which Home Assistant serves without login at /local/. Choose a folder outside www.",
+      "frames_path_shared": "Another camera already stores its frames in that folder. Give each camera a folder of its own."
     },
     "abort": {
       "already_configured": "This image URL is already set up.",
@@ -238,7 +239,8 @@
       "invalid_light": "Only lights and switches can be used as capture lights.",
       "invalid_light_window": "The time window has to start and end at different times.",
       "invalid_active_window": "The active hours start and end at the same time.",
-      "frames_path_public": "That folder is inside www, which Home Assistant serves without login at /local/. Choose a folder outside www."
+      "frames_path_public": "That folder is inside www, which Home Assistant serves without login at /local/. Choose a folder outside www.",
+      "frames_path_shared": "Another camera already stores its frames in that folder. Give each camera a folder of its own."
     }
   },
   "selector": {
@@ -487,6 +489,9 @@
     },
     "export_failed": {
       "message": "The video export failed: {error}"
+    },
+    "frames_path_shared": {
+      "message": "This camera's storage folder {path} is already used by {other}. Two cameras in one folder overwrite each other's frames, so this one isn't started. Choose a folder of its own in the camera's options."
     }
   },
   "issues": {

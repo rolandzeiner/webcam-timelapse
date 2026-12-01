@@ -10,15 +10,21 @@ from urllib.parse import urlparse
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.core import CoreState, Event, HomeAssistant
+from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 
 from .card_registration import JSModuleRegistration
 from .const import CONNECTION_KEYS, DOMAIN, INTEGRATION_VERSION, STORAGE_SUBDIR
-from .coordinator import WebcamTimelapseConfigEntry, WebcamTimelapseCoordinator
+from .coordinator import (
+    WebcamTimelapseConfigEntry,
+    WebcamTimelapseCoordinator,
+    entry_frames_dir,
+)
 from .disk_guard import DiskGuard, get_guard
 from .export import async_forget_exporter
+from .frame_store import same_folder
 from .services import async_setup_services
 from .views import async_register_frame_view
 from .websocket import async_register_websocket_commands
@@ -100,6 +106,22 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: WebcamTimelapseConfigEntry
 ) -> bool:
     """Set up Webcam Timelapse from a config entry."""
+    # Two cameras in one folder overwrite each other's frames and prune each
+    # other's archive. The forms refuse that; for entries saved before they
+    # did, the older entry (ULIDs sort by creation) keeps the folder and the
+    # newer one doesn't start.
+    mine = entry_frames_dir(hass, entry.entry_id, {**entry.data, **entry.options})
+    for other in hass.config_entries.async_entries(DOMAIN):
+        if other.entry_id >= entry.entry_id:
+            continue
+        theirs = entry_frames_dir(hass, other.entry_id, {**other.data, **other.options})
+        if await hass.async_add_executor_job(same_folder, mine, theirs):
+            raise ConfigEntryError(
+                translation_domain=DOMAIN,
+                translation_key="frames_path_shared",
+                translation_placeholders={"path": str(mine), "other": other.title},
+            )
+
     coordinator = WebcamTimelapseCoordinator(hass, entry)
     # Invokes coordinator._async_setup() (mkdir + arm the capture grid)
     # before the first fetch, and raises ConfigEntryNotReady on failure.

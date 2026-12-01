@@ -96,8 +96,9 @@ from .const import (
     MIN_RETENTION_DAYS,
     USER_AGENT,
 )
+from .coordinator import entry_frames_dir
 from .disk_guard import get_guard
-from .frame_store import in_public_www
+from .frame_store import in_public_www, same_folder
 from .lights import lights_mode, lights_window
 from .schedule import active_window
 
@@ -498,9 +499,13 @@ def _build_entry_data(flat: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _validate(
-    hass: HomeAssistant, flat: dict[str, Any]
+    hass: HomeAssistant, flat: dict[str, Any], entry_id: str | None = None
 ) -> tuple[dict[str, Any], dict[str, str]]:
-    """Validate the flattened input; returns (entry_data, errors)."""
+    """Validate the flattened input; returns (entry_data, errors).
+
+    `entry_id` is the entry being changed (reconfigure, options), so its
+    own storage folder doesn't count as taken.
+    """
     errors: dict[str, str] = {}
 
     url = str(flat.get(CONF_URL, "")).strip()
@@ -540,6 +545,17 @@ async def _validate(
         if await hass.async_add_executor_job(in_public_www, Path(folder), www):
             errors["base"] = "frames_path_public"
             return {}, errors
+        # Two cameras in one folder overwrite each other's frames (the same
+        # slot names) and prune each other's archive.
+        for other in hass.config_entries.async_entries(DOMAIN):
+            if other.entry_id == entry_id:
+                continue
+            theirs = entry_frames_dir(
+                hass, other.entry_id, {**other.data, **other.options}
+            )
+            if await hass.async_add_executor_job(same_folder, Path(folder), theirs):
+                errors["base"] = "frames_path_shared"
+                return {}, errors
 
     probe_error = await async_probe_url(
         hass,
@@ -620,7 +636,7 @@ class WebcamTimelapseConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             defaults = submitted(user_input)
-            data, errors = await _validate(self.hass, defaults)
+            data, errors = await _validate(self.hass, defaults, entry.entry_id)
             if not errors:
                 await self.async_set_unique_id(compute_unique_id(data[CONF_URL]))
                 self._abort_if_unique_id_mismatch()
@@ -723,7 +739,7 @@ class WebcamTimelapseOptionsFlow(OptionsFlow):
             disk = {key: flat.pop(key) for key in GUARD_KEYS if key in flat}
             # The probe needs the connection; it comes from entry.data only.
             merged = {**defaults, **flat, **_connection_from(entry)}
-            data, errors = await _validate(self.hass, merged)
+            data, errors = await _validate(self.hass, merged, entry.entry_id)
             if not errors:
                 if guard is not None and any(
                     guard.settings.get(key) != value for key, value in disk.items()

@@ -69,7 +69,7 @@ Add as many cameras as you like. Each one is its own entry with its own archive.
 | Resize to | 1024 px | Frames are scaled down to this width. Narrower images are left alone |
 | Image quality | 78 | Higher keeps more detail and uses more disk. 40 to 95 |
 | Live view refresh | 30 s | How often the camera entity fetches a fresh picture. `0` shows only the last captured frame |
-| Storage folder | *(automatic)* | Leave empty unless you want frames somewhere else. Not inside `www`: Home Assistant serves that folder without login, so the setup refuses it |
+| Storage folder | *(automatic)* | Leave empty unless you want frames somewhere else. Then give each camera an empty folder of its own, not inside `www` (served without login): the setup refuses both a shared folder and one in `www` |
 | Verify SSL certificate | on | Turn off only for a camera with a self-signed certificate |
 | Username / Password | — | For a camera behind HTTP basic authentication |
 | Only capture during active hours | off | Capture only between the two times below |

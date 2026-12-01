@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Self
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -338,6 +339,39 @@ async def test_user_flow_without_lights_stores_the_defaults(
     assert result["data"][CONF_LIGHTS_MODE] == "always"
     assert result["data"][CONF_LIGHTS_WINDOW_START] == "20:00:00"
     assert result["data"][CONF_LIGHTS_WINDOW_END] == "06:00:00"
+
+
+async def test_another_cameras_storage_folder_is_refused(
+    hass: HomeAssistant, mock_probe: AsyncMock, tmp_path: Path
+) -> None:
+    """Two cameras in one folder overwrite each other's frames."""
+    taken = str(tmp_path / "frames")
+    make_entry(unique_id="other", **{CONF_FRAMES_PATH: taken}).add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input(advanced={CONF_FRAMES_PATH: taken})
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "frames_path_shared"}
+
+
+async def test_a_camera_keeps_its_own_storage_folder_in_options(
+    hass: HomeAssistant, mock_probe: AsyncMock, tmp_path: Path
+) -> None:
+    own = str(tmp_path / "frames")
+    entry = make_entry(**{CONF_URL: URL, CONF_FRAMES_PATH: own})
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], options_input(advanced={CONF_FRAMES_PATH: own})
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 async def test_a_storage_folder_inside_www_is_refused(

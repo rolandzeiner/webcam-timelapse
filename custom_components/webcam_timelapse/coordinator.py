@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -73,6 +73,14 @@ def _free_percent(path: Path) -> float | None:
     return round(free * 100 / total, 1) if total else None
 
 
+def entry_frames_dir(
+    hass: HomeAssistant, entry_id: str, config: Mapping[str, Any]
+) -> Path:
+    """Where an entry keeps its frames: its storage folder, else its own."""
+    custom = config.get(CONF_FRAMES_PATH)
+    return Path(custom) if custom else Path(hass.config.path(STORAGE_SUBDIR)) / entry_id
+
+
 def capture_second_for(entry_id: str) -> int:
     """Return the second past the minute on which this entry captures.
 
@@ -130,12 +138,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             aiohttp.encode_basic_auth(username, password or "") if username else None
         )
 
-        custom_path = config.get(CONF_FRAMES_PATH)
-        self.frames_dir: Path = (
-            Path(custom_path)
-            if custom_path
-            else Path(hass.config.path(STORAGE_SUBDIR)) / entry.entry_id
-        )
+        self.frames_dir: Path = entry_frames_dir(hass, entry.entry_id, config)
 
         self.active_window = active_window(config)
 
@@ -482,10 +485,17 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         than walking the directory three times.
         """
 
+        now = int(dt_util.utcnow().timestamp())
+
         def _work() -> dict[str, Any]:
             slots = frame_store.scan_slots(self.frames_dir)
             if slots and self.retention_days > 0:
-                cutoff = slots[-1] - self.retention_days * 86400
+                # Counted back from the newest frame, so a camera that went
+                # quiet keeps its last days of footage, but never from later
+                # than now: one frame named in the future (a clock that ran
+                # ahead, a stray file) would otherwise expire the whole
+                # archive in one tick.
+                cutoff = min(slots[-1], now) - self.retention_days * 86400
                 removed = frame_store.prune(self.frames_dir, slots, cutoff)
                 if removed:
                     slots = slots[len(removed) :]
