@@ -13,7 +13,7 @@ import { DEFAULTS, type NormalisedConfig, normaliseConfig, SPEEDS } from "./conf
 import type { ReadoutSide } from "./overlay-groups";
 import type { OverlayEntityConfig, WebcamTimelapseCardConfig } from "./types";
 
-export type FieldName = keyof typeof DEFAULTS | "camera_entity" | "title";
+type FieldName = keyof typeof DEFAULTS | "camera_entity" | "title";
 
 export interface EditorField {
   name: FieldName | "overlay_title" | "overlay_title_left";

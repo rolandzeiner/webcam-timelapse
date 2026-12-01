@@ -341,7 +341,7 @@ export function prefetchWindow(
  * - `pending` — the element is not holding the requested frame *yet*. It
  *   is still showing whatever it had before.
  */
-export type FrameReadiness = "ready" | "failed" | "pending";
+type FrameReadiness = "ready" | "failed" | "pending";
 
 /**
  * Decide readiness from the element's own view of itself.

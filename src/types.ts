@@ -4,7 +4,7 @@
 // HA-internal types.
 
 /** Single entity in `hass.states`. */
-export interface HassEntity {
+interface HassEntity {
   state: string;
   attributes: Record<string, unknown> & {
     friendly_name?: string;
@@ -20,7 +20,7 @@ export interface HassEntity {
 /** Entity-registry entry (subset). `platform` is the integration domain
  *  that owns the entity — the field the entity-first card picker gates on
  *  in `getEntitySuggestion`. */
-export interface HassEntityRegistryEntry {
+interface HassEntityRegistryEntry {
   platform?: string;
   /** Which config entry owns this entity. HA's frontend already exposes
    *  this, so the card can resolve an entry_id from an entity_id without
@@ -60,7 +60,7 @@ export interface HomeAssistant {
 }
 
 /** Marker every card config extends. */
-export interface LovelaceCardConfig {
+interface LovelaceCardConfig {
   type: string;
   [key: string]: unknown;
 }
