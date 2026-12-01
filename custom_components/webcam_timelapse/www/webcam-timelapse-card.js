@@ -1615,25 +1615,25 @@ color: CanvasText;
       @click=${()=>this.toggleFold(e)}
     >
       <ha-icon icon=${t?`mdi:eye-outline`:`mdi:eye-off-outline`}></ha-icon>
-    </ha-icon-button>`}toggleFold(e){let t=new Set(this.folded);t.delete(e)||t.add(e),this.folded=t}fireMoreInfo(e){e&&this.dispatchEvent(new CustomEvent(`hass-more-info`,{detail:{entityId:e},bubbles:!0,composed:!0}))}onActivateKey(e,t){(e.key===`Enter`||e.key===` `)&&(e.preventDefault(),t===this.config?.camera_entity?this.activatePicture():this.fireMoreInfo(t))}activatePicture(){this.config&&(this.config.tap_fullscreen?this.openFullscreen():this.fireMoreInfo(this.config.camera_entity))}renderControls(){return j`
+    </ha-icon-button>`}toggleFold(e){let t=new Set(this.folded);t.delete(e)||t.add(e),this.folded=t}fireMoreInfo(e){e&&this.dispatchEvent(new CustomEvent(`hass-more-info`,{detail:{entityId:e},bubbles:!0,composed:!0}))}onActivateKey(e,t){(e.key===`Enter`||e.key===` `)&&(e.preventDefault(),t===this.config?.camera_entity?this.activatePicture():this.fireMoreInfo(t))}activatePicture(){this.config&&(this.config.tap_fullscreen?this.openFullscreen():this.fireMoreInfo(this.config.camera_entity))}renderTransport(e,t){return j`<ha-icon-button
+        class="step"
+        .label=${this.t(`controls.previous`)}
+        @click=${()=>this.stepBy(-1)}
+      >
+        <ha-icon icon=${e}></ha-icon>
+      </ha-icon-button>
+      <ha-icon-button
+        class="play"
+        .label=${this.playing?this.t(`controls.pause`):this.t(`controls.play`)}
+        @click=${this.togglePlay}
+      >
+        <ha-icon .icon=${this.playing?`mdi:pause`:`mdi:play`}></ha-icon>
+      </ha-icon-button>
+      <ha-icon-button class="step" .label=${this.t(`controls.next`)} @click=${()=>this.stepBy(1)}>
+        <ha-icon icon=${t}></ha-icon>
+      </ha-icon-button>`}renderControls(){return j`
       <div class="controls">
-        <ha-icon-button
-          class="step"
-          .label=${this.t(`controls.previous`)}
-          @click=${()=>this.stepBy(-1)}
-        >
-          <ha-icon icon="mdi:skip-previous"></ha-icon>
-        </ha-icon-button>
-        <ha-icon-button
-          class="play"
-          .label=${this.playing?this.t(`controls.pause`):this.t(`controls.play`)}
-          @click=${this.togglePlay}
-        >
-          <ha-icon .icon=${this.playing?`mdi:pause`:`mdi:play`}></ha-icon>
-        </ha-icon-button>
-        <ha-icon-button class="step" .label=${this.t(`controls.next`)} @click=${()=>this.stepBy(1)}>
-          <ha-icon icon="mdi:skip-next"></ha-icon>
-        </ha-icon-button>
+        ${this.renderTransport(`mdi:skip-previous`,`mdi:skip-next`)}
 
         <span class="sep" aria-hidden="true"></span>
 
@@ -1709,23 +1709,7 @@ color: CanvasText;
       </div>
     `}renderTimeRow(e){return j`
       <div class="timerow">
-        <ha-icon-button
-          class="step"
-          .label=${this.t(`controls.previous`)}
-          @click=${()=>this.stepBy(-1)}
-        >
-          <ha-icon icon="mdi:chevron-left"></ha-icon>
-        </ha-icon-button>
-        <ha-icon-button
-          class="play"
-          .label=${this.playing?this.t(`controls.pause`):this.t(`controls.play`)}
-          @click=${this.togglePlay}
-        >
-          <ha-icon .icon=${this.playing?`mdi:pause`:`mdi:play`}></ha-icon>
-        </ha-icon-button>
-        <ha-icon-button class="step" .label=${this.t(`controls.next`)} @click=${()=>this.stepBy(1)}>
-          <ha-icon icon="mdi:chevron-right"></ha-icon>
-        </ha-icon-button>
+        ${this.renderTransport(`mdi:chevron-left`,`mdi:chevron-right`)}
         ${this.renderTimeline(e)}
         <span class="clock">
           ${e===null?`–`:Ct(e,this.timeZone,this.language)}

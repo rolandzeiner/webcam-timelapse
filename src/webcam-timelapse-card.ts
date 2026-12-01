@@ -2164,26 +2164,35 @@ export class WebcamTimelapseCard extends LitElement {
     this.activatePicture();
   };
 
+  /**
+   * Step back, play or pause, step forward: the transport, shared by the
+   * pill over the picture and the day timeline's time row. Only the step
+   * icons differ, skip arrows on the pill and chevrons in the row.
+   */
+  private renderTransport(previousIcon: string, nextIcon: string): TemplateResult {
+    return html`<ha-icon-button
+        class="step"
+        .label=${this.t("controls.previous")}
+        @click=${() => this.stepBy(-1)}
+      >
+        <ha-icon icon=${previousIcon}></ha-icon>
+      </ha-icon-button>
+      <ha-icon-button
+        class="play"
+        .label=${this.playing ? this.t("controls.pause") : this.t("controls.play")}
+        @click=${this.togglePlay}
+      >
+        <ha-icon .icon=${this.playing ? "mdi:pause" : "mdi:play"}></ha-icon>
+      </ha-icon-button>
+      <ha-icon-button class="step" .label=${this.t("controls.next")} @click=${() => this.stepBy(1)}>
+        <ha-icon icon=${nextIcon}></ha-icon>
+      </ha-icon-button>`;
+  }
+
   private renderControls(): TemplateResult {
     return html`
       <div class="controls">
-        <ha-icon-button
-          class="step"
-          .label=${this.t("controls.previous")}
-          @click=${() => this.stepBy(-1)}
-        >
-          <ha-icon icon="mdi:skip-previous"></ha-icon>
-        </ha-icon-button>
-        <ha-icon-button
-          class="play"
-          .label=${this.playing ? this.t("controls.pause") : this.t("controls.play")}
-          @click=${this.togglePlay}
-        >
-          <ha-icon .icon=${this.playing ? "mdi:pause" : "mdi:play"}></ha-icon>
-        </ha-icon-button>
-        <ha-icon-button class="step" .label=${this.t("controls.next")} @click=${() => this.stepBy(1)}>
-          <ha-icon icon="mdi:skip-next"></ha-icon>
-        </ha-icon-button>
+        ${this.renderTransport("mdi:skip-previous", "mdi:skip-next")}
 
         <span class="sep" aria-hidden="true"></span>
 
@@ -2294,23 +2303,7 @@ export class WebcamTimelapseCard extends LitElement {
   private renderTimeRow(slot: number | null): TemplateResult {
     return html`
       <div class="timerow">
-        <ha-icon-button
-          class="step"
-          .label=${this.t("controls.previous")}
-          @click=${() => this.stepBy(-1)}
-        >
-          <ha-icon icon="mdi:chevron-left"></ha-icon>
-        </ha-icon-button>
-        <ha-icon-button
-          class="play"
-          .label=${this.playing ? this.t("controls.pause") : this.t("controls.play")}
-          @click=${this.togglePlay}
-        >
-          <ha-icon .icon=${this.playing ? "mdi:pause" : "mdi:play"}></ha-icon>
-        </ha-icon-button>
-        <ha-icon-button class="step" .label=${this.t("controls.next")} @click=${() => this.stepBy(1)}>
-          <ha-icon icon="mdi:chevron-right"></ha-icon>
-        </ha-icon-button>
+        ${this.renderTransport("mdi:chevron-left", "mdi:chevron-right")}
         ${this.renderTimeline(slot)}
         <span class="clock">
           ${slot === null ? "–" : formatClock(slot, this.timeZone, this.language)}
