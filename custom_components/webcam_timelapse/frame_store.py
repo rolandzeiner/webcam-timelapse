@@ -96,6 +96,21 @@ def scan_slots(frames_dir: Path) -> list[int]:
     return slots
 
 
+def frame_sizes(frames_dir: Path, slots: list[int]) -> list[tuple[int, int]]:
+    """``(slot, size)`` for each of ``slots``, oldest first.
+
+    A frame that is gone by the time it is measured (pruned by the
+    disk-space rule on another thread) is left out rather than raising.
+    """
+    sizes: list[tuple[int, int]] = []
+    for slot in slots:
+        try:
+            sizes.append((slot, frame_path(frames_dir, slot).stat().st_size))
+        except OSError:
+            continue
+    return sizes
+
+
 def prune(frames_dir: Path, slots: list[int], cutoff: int) -> list[int]:
     """Delete every frame strictly older than ``cutoff``; return what went.
 

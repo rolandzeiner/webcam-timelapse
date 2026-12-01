@@ -494,7 +494,7 @@
     },
     "low_disk_stopped": {
       "title": "Webcam-Aufnahmen angehalten: wenig Speicherplatz",
-      "description": "Weniger als {min_free} % des Datenträgers sind frei, oder die Archive haben ihre Grenze von {cap} GB erreicht, daher speichert keine Kamera neue Bilder. Platz freigeben, die Grenzen erhöhen oder die Regel in den Optionen einer Kamera (Speicherplatz) auf Löschen des ältesten Tages stellen. Die Aufnahmen laufen danach von selbst weiter."
+      "description": "Keine Kamera speichert neue Bilder. Der Datenträger ist voller, als deine Speicherplatz-Regel erlaubt, oder die Archive haben ihre Größengrenze erreicht. Gib Platz frei oder ändere die Regel unter Speicherplatz in den Optionen einer Kamera. Die Aufnahmen laufen danach von selbst weiter."
     },
     "low_disk_pruned": {
       "title": "Alte Webcam-Bilder wurden gelöscht, um Platz zu schaffen",
@@ -502,7 +502,7 @@
         "step": {
           "confirm": {
             "title": "Alte Webcam-Bilder wurden gelöscht, um Platz zu schaffen",
-            "description": "Um {min_free} % des Datenträgers frei zu halten (und die Archive unter ihrer Grenze von {cap} GB, falls gesetzt), wurden die Bilder von {days} ({freed_mb} MB) bei allen Kameras gelöscht. Die Regel lässt sich unter Speicherplatz in den Optionen jeder Kamera ändern."
+            "description": "Die Speicherplatz-Regel hat die Bilder von {days} ({freed_mb} MB) bei allen Kameras gelöscht. Um mehr Aufnahmen zu behalten, ändere die Regel unter Speicherplatz in den Optionen einer Kamera."
           }
         }
       }

@@ -470,10 +470,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # The size cap, next to the retention: whichever is reached
             # first decides, and the oldest frames go first either way.
             if slots and self.max_size_gb > 0:
-                sized = [
-                    (slot, frame_store.frame_path(self.frames_dir, slot).stat().st_size)
-                    for slot in slots
-                ]
+                sized = frame_store.frame_sizes(self.frames_dir, slots)
                 frames_bytes = sum(size for _, size in sized)
                 extra = max(0, frame_store.disk_usage(self.frames_dir) - frames_bytes)
                 doomed = prune_to_size(sized, extra, gb_to_bytes(self.max_size_gb))

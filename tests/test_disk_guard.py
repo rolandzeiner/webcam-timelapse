@@ -98,6 +98,8 @@ async def two_cameras(
     disk.dirs = [first.runtime_data.frames_dir, second.runtime_data.frames_dir]
     for frames_dir in disk.dirs:
         fill(frames_dir, 4)
+    # The rule is off by default; these tests run it at 15 %.
+    guard_of(hass).settings[CONF_MIN_FREE_PERCENT] = 15.0
     return first, second
 
 
@@ -114,6 +116,42 @@ def guard_of(hass: HomeAssistant) -> DiskGuard:
     guard = get_guard(hass)
     assert guard is not None
     return guard
+
+
+async def test_off_by_default_measures_and_deletes_nothing(
+    hass: HomeAssistant,
+    mock_fetch: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+    disk: FakeDisk,
+) -> None:
+    """An update must never start deleting footage on its own."""
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to(NOW)
+    entry = make_entry()
+    assert await setup_entry(hass, entry)
+    disk.dirs = [entry.runtime_data.frames_dir]
+    fill(disk.dirs[0], 4)
+    disk.other = 99_000  # all but full
+    guard = guard_of(hass)
+
+    with patch("custom_components.webcam_timelapse.disk_guard._archive") as measure:
+        assert await guard.async_check() is None
+    measure.assert_not_called()
+    assert len(remaining_days(disk.dirs[0])) == 4
+    assert not guard.capture_blocked
+
+
+async def test_turning_the_rule_off_lifts_a_hold(
+    hass: HomeAssistant, two_cameras, disk: FakeDisk
+) -> None:
+    guard = guard_of(hass)
+    disk.other = 60_000
+    await guard.async_update_settings({CONF_LOW_DISK_ACTION: LOW_DISK_STOP})
+    assert guard.capture_blocked
+
+    await guard.async_update_settings({CONF_MIN_FREE_PERCENT: 0})
+    assert not guard.capture_blocked
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_STOPPED) is None
 
 
 async def test_room_to_spare_changes_nothing(

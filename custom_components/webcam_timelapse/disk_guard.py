@@ -73,15 +73,7 @@ def disk_usage(path: Path) -> tuple[int, int]:
 
 def _archive(frames_dir: Path) -> list[tuple[int, int]]:
     """``(slot, size)`` for every frame of one archive, oldest first."""
-    frames: list[tuple[int, int]] = []
-    for slot in frame_store.scan_slots(frames_dir):
-        try:
-            frames.append(
-                (slot, frame_store.frame_path(frames_dir, slot).stat().st_size)
-            )
-        except OSError:
-            continue
-    return frames
+    return frame_store.frame_sizes(frames_dir, frame_store.scan_slots(frames_dir))
 
 
 def _filesystem(path: Path) -> int:
@@ -175,6 +167,15 @@ class DiskGuard:
         if not cameras:
             return None
         settings = self.settings
+        if settings[CONF_MIN_FREE_PERCENT] <= 0 and settings[CONF_TOTAL_CAP_GB] <= 0:
+            # The rule is off (the default): no archive is measured, and a
+            # hold left from before it was turned off is lifted.
+            self.last_plan = None
+            if self.capture_blocked:
+                self._set_blocked(False)
+                for camera in cameras:
+                    camera.async_update_listeners()
+            return None
         keep_from = int(dt_util.start_of_local_day().timestamp())
         tz = dt_util.get_default_time_zone()
 
@@ -251,7 +252,6 @@ class DiskGuard:
                 is_fixable=False,
                 severity=ir.IssueSeverity.ERROR,
                 translation_key=ISSUE_STOPPED,
-                translation_placeholders=self._placeholders(),
             )
         else:
             _LOGGER.info("Disk space is back: captures resume")
@@ -276,14 +276,7 @@ class DiskGuard:
             severity=ir.IssueSeverity.WARNING,
             translation_key=ISSUE_PRUNED,
             translation_placeholders={
-                **self._placeholders(),
                 "days": days,
                 "freed_mb": str(plan.freed // (1024 * 1024)),
             },
         )
-
-    def _placeholders(self) -> dict[str, str]:
-        return {
-            "min_free": f"{self.settings[CONF_MIN_FREE_PERCENT]:g}",
-            "cap": f"{self.settings[CONF_TOTAL_CAP_GB]:g}",
-        }

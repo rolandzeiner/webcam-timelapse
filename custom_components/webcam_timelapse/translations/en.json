@@ -494,7 +494,7 @@
     },
     "low_disk_stopped": {
       "title": "Webcam captures are stopped: low disk space",
-      "description": "Less than {min_free} % of the disk is free, or the archives have reached their {cap} GB cap, so no camera saves new frames. Free some space, raise the limits, or switch the rule to deleting the oldest day in any camera's options (Disk space). Captures resume on their own."
+      "description": "No camera is saving new frames. The disk is fuller than your disk space rule allows, or the archives have reached their size cap. Free some space, or change the rule under Disk space in any camera's options. Captures resume on their own."
     },
     "low_disk_pruned": {
       "title": "Old webcam frames were deleted to free disk space",
@@ -502,7 +502,7 @@
         "step": {
           "confirm": {
             "title": "Old webcam frames were deleted to free disk space",
-            "description": "To keep {min_free} % of the disk free (and the archives under their {cap} GB cap, if set), the frames of {days} ({freed_mb} MB) were deleted from every camera. Change the rule under Disk space in any camera's options."
+            "description": "The disk space rule deleted the frames of {days} ({freed_mb} MB) from every camera. To keep more footage, change the rule under Disk space in any camera's options."
           }
         }
       }

@@ -111,7 +111,8 @@ DEFAULT_CAPTURE_INTERVAL: Final = 10  # minutes
 DEFAULT_RETENTION_DAYS: Final = 14
 DEFAULT_MAX_SIZE_GB: Final = 0.0
 MAX_SIZE_GB: Final = 100_000
-DEFAULT_MIN_FREE_PERCENT: Final = 15.0
+# Off by default: an update must never start deleting footage on its own.
+DEFAULT_MIN_FREE_PERCENT: Final = 0.0
 DEFAULT_TOTAL_CAP_GB: Final = 0.0
 DEFAULT_LOW_DISK_ACTION: Final = LOW_DISK_DELETE
 DEFAULT_MAX_WIDTH: Final = 1024  # px; 0 == keep native width

@@ -64,7 +64,7 @@ Add as many cameras as you like. Each one is its own entry with its own archive.
 | Name | Webcam | Names the device and its entities |
 | Image URL | — | The picture to fetch. `http` and `https` only |
 | Capture every | 10 min | 1, 2, 3, 5, 10, 15, 20, 30 or 60 minutes |
-| Keep frames for | 14 days | Older frames are deleted automatically. 1 to 365 days |
+| Keep frames for | 14 days | Older frames are deleted automatically. 0 to 365 days; `0` keeps them until *Maximum archive size* or the disk space rule removes the oldest |
 | Maximum archive size | 0 (no limit) | Once the archive is larger, its oldest frames are deleted, even before they are as old as *Keep frames for* |
 | Resize to | 1024 px | Frames are scaled down to this width. Narrower images are left alone |
 | Image quality | 78 | Higher keeps more detail and uses more disk. 40 to 95 |
@@ -113,7 +113,7 @@ The camera's **Configure** dialog has a section **Disk space (all cameras)**. It
 
 | Field | Default | What it does |
 |---|---|---|
-| Keep free on the disk | 15 % | The share of the disk holding the frames that must stay free. `0` turns it off |
+| Keep free on the disk | 0 % (off) | The share of the disk holding the frames that must stay free. `0` turns it off |
 | All archives together at most | 0 (no limit) | A cap on every camera's archive together, in GB |
 | When a limit is reached | Delete the oldest day | Or *Stop capturing* |
 
