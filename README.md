@@ -10,10 +10,10 @@ Keep a webcam's history and scroll back through it. Home Assistant fetches one i
 
 ## Features
 
-- Captures any still-image URL every 1 to 60 minutes and keeps the frames for up to a year.
-- Plays the archive back on a card at up to 64×, with a scrubber, day markers and frame-by-frame stepping.
+- Captures any still-image URL every 1 to 60 minutes and keeps the frames for up to a year, or up to a size you set.
+- Plays the archive back on a card at up to 64×, a day at a time with a date picker, on repeat or full screen.
 - Shows sensor readings and sparklines over the picture, each with the value in effect at that frame.
-- Switches lights on for each capture, so a scene that is dark at night still gets recorded.
+- Switches lights on for each capture, or captures only between two clock times, for a scene that is dark at night.
 - Evens out cloud flicker during playback without touching the stored frames.
 - Exports any stretch as an MP4, with readings and timestamp drawn on, in landscape, portrait or square.
 - Works as a regular camera entity too, so `camera.snapshot`, picture cards and the mobile app work.
@@ -149,6 +149,7 @@ Each camera creates one device with these entities:
 | `sensor.<name>_last_capture` | When the newest stored frame was taken |
 | `sensor.<name>_stored_frames` | How many frames are archived |
 | `sensor.<name>_storage_used` | Disk used by the archive |
+| `sensor.<name>_disk_free` | Free share of the disk the archive is on (diagnostic). Its attributes carry the disk space rule and `capture_stopped` |
 | `binary_sensor.<name>_camera_online` | Off when several captures in a row came back identical |
 
 **Camera online isn't a reachability check.** A camera whose software has frozen keeps serving its last picture with a healthy response. This sensor turns off when the picture stops changing, which is something you can act on, and it puts the outage in Home Assistant's history, so a jump in the timelapse has a visible explanation.
