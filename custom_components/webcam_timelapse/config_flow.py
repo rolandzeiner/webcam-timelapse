@@ -58,9 +58,13 @@ from .const import (
     CONF_LIGHTS_WINDOW_END,
     CONF_LIGHTS_WINDOW_START,
     CONF_LIVE_REFRESH,
+    CONF_LOW_DISK_ACTION,
+    CONF_MAX_SIZE_GB,
     CONF_MAX_WIDTH,
+    CONF_MIN_FREE_PERCENT,
     CONF_QUALITY,
     CONF_RETENTION_DAYS,
+    CONF_TOTAL_CAP_GB,
     CONNECTION_KEYS,
     DEFAULT_ACTIVE_END,
     DEFAULT_ACTIVE_START,
@@ -69,24 +73,29 @@ from .const import (
     DEFAULT_LIGHTS_WINDOW_END,
     DEFAULT_LIGHTS_WINDOW_START,
     DEFAULT_LIVE_REFRESH,
+    DEFAULT_MAX_SIZE_GB,
     DEFAULT_MAX_WIDTH,
     DEFAULT_NAME,
     DEFAULT_QUALITY,
     DEFAULT_RETENTION_DAYS,
     DOMAIN,
     FETCH_TIMEOUT_SECONDS,
+    GUARD_KEYS,
     LIGHTS_MODE_WINDOW,
     LIGHTS_MODES,
+    LOW_DISK_ACTIONS,
     MAX_LIGHT_SETTLE,
     MAX_LIVE_REFRESH,
     MAX_QUALITY,
     MAX_RETENTION_DAYS,
+    MAX_SIZE_GB,
     MIN_LIGHT_SETTLE,
     MIN_LIVE_REFRESH,
     MIN_QUALITY,
     MIN_RETENTION_DAYS,
     USER_AGENT,
 )
+from .disk_guard import get_guard
 from .lights import lights_mode, lights_window
 from .schedule import active_window
 
@@ -97,7 +106,8 @@ _LOGGER = logging.getLogger(__name__)
 _ADVANCED = "advanced"
 _LIGHTING = "lighting"
 _SCHEDULE = "schedule"
-_SECTIONS = (_ADVANCED, _SCHEDULE, _LIGHTING)
+_DISK = "disk_space"
+_SECTIONS = (_ADVANCED, _SCHEDULE, _LIGHTING, _DISK)
 
 _ADVANCED_KEYS = (
     CONF_MAX_WIDTH,
@@ -199,7 +209,10 @@ def submitted(user_input: dict[str, Any]) -> dict[str, Any]:
 
 
 def _build_schema(
-    defaults: dict[str, Any], *, include_connection: bool = True
+    defaults: dict[str, Any],
+    *,
+    include_connection: bool = True,
+    guard: dict[str, Any] | None = None,
 ) -> vol.Schema:
     """Build the shared config / reconfigure / options schema.
 
@@ -245,6 +258,21 @@ def _build_schema(
             max=MAX_RETENTION_DAYS,
             step=1,
             unit_of_measurement="d",
+            mode=NumberSelectorMode.BOX,
+        )
+    )
+
+    fields[
+        vol.Required(
+            CONF_MAX_SIZE_GB,
+            default=float(defaults.get(CONF_MAX_SIZE_GB, DEFAULT_MAX_SIZE_GB) or 0),
+        )
+    ] = NumberSelector(
+        NumberSelectorConfig(
+            min=0,
+            max=MAX_SIZE_GB,
+            step=0.1,
+            unit_of_measurement="GB",
             mode=NumberSelectorMode.BOX,
         )
     )
@@ -384,6 +412,50 @@ def _build_schema(
         lighting_schema, {"collapsed": not lights}
     )
 
+    if guard is not None:
+        # Not this camera's: one rule for every camera, stored once. Shown
+        # in every camera's options so it is found where people look.
+        # A default, so a submission without the section (an older
+        # frontend, a script) leaves the rule as it is.
+        fields[vol.Required(_DISK, default={})] = section(
+            vol.Schema(
+                {
+                    vol.Required(
+                        CONF_MIN_FREE_PERCENT, default=guard[CONF_MIN_FREE_PERCENT]
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=0,
+                            max=90,
+                            step=1,
+                            unit_of_measurement="%",
+                            mode=NumberSelectorMode.BOX,
+                        )
+                    ),
+                    vol.Required(
+                        CONF_TOTAL_CAP_GB, default=guard[CONF_TOTAL_CAP_GB]
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=0,
+                            max=MAX_SIZE_GB,
+                            step=1,
+                            unit_of_measurement="GB",
+                            mode=NumberSelectorMode.BOX,
+                        )
+                    ),
+                    vol.Required(
+                        CONF_LOW_DISK_ACTION, default=guard[CONF_LOW_DISK_ACTION]
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=list(LOW_DISK_ACTIONS),
+                            mode=SelectSelectorMode.LIST,
+                            translation_key=CONF_LOW_DISK_ACTION,
+                        )
+                    ),
+                }
+            ),
+            {"collapsed": True},
+        )
+
     return vol.Schema(fields)
 
 
@@ -394,6 +466,7 @@ def _build_entry_data(flat: dict[str, Any]) -> dict[str, Any]:
         CONF_URL: flat[CONF_URL].strip(),
         CONF_CAPTURE_INTERVAL: int(flat[CONF_CAPTURE_INTERVAL]),
         CONF_RETENTION_DAYS: int(flat[CONF_RETENTION_DAYS]),
+        CONF_MAX_SIZE_GB: float(flat.get(CONF_MAX_SIZE_GB) or 0),
         CONF_MAX_WIDTH: int(flat.get(CONF_MAX_WIDTH, DEFAULT_MAX_WIDTH)),
         CONF_QUALITY: int(flat.get(CONF_QUALITY, DEFAULT_QUALITY)),
         CONF_LIVE_REFRESH: int(flat.get(CONF_LIVE_REFRESH, DEFAULT_LIVE_REFRESH)),
@@ -630,11 +703,21 @@ class WebcamTimelapseOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         defaults = _defaults_from(entry)
 
+        guard = get_guard(self.hass)
+
         if user_input is not None:
+            flat = submitted(user_input)
+            # The disk-space rule is the integration's, not this camera's:
+            # it goes to the guard's own store and never into the options.
+            disk = {key: flat.pop(key) for key in GUARD_KEYS if key in flat}
             # The probe needs the connection; it comes from entry.data only.
-            merged = {**defaults, **submitted(user_input), **_connection_from(entry)}
+            merged = {**defaults, **flat, **_connection_from(entry)}
             data, errors = await _validate(self.hass, merged)
             if not errors:
+                if guard is not None and any(
+                    guard.settings.get(key) != value for key, value in disk.items()
+                ):
+                    await guard.async_update_settings(disk)
                 options = {
                     key: value
                     for key, value in data.items()
@@ -644,6 +727,10 @@ class WebcamTimelapseOptionsFlow(OptionsFlow):
 
         return self.async_show_form(
             step_id="init",
-            data_schema=_build_schema(defaults, include_connection=False),
+            data_schema=_build_schema(
+                defaults,
+                include_connection=False,
+                guard=guard.settings if guard is not None else None,
+            ),
             errors=errors,
         )
