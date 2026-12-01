@@ -171,7 +171,10 @@ export class WebcamTimelapseCardEditor extends LitElement implements LovelaceCar
     ></ha-form>`;
   }
 
-  /** A select whose option labels are translation keys, translated. */
+  /**
+   * A select whose option labels are `editor.` translation keys, with
+   * those labels translated; any other selector passes through unchanged.
+   */
   private localiseSelector(selector: Record<string, unknown>): Record<string, unknown> {
     const select = selector.select as { options?: { value: unknown; label: string }[] } | undefined;
     if (!select?.options) return selector;

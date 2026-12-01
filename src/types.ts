@@ -109,9 +109,8 @@ export interface WebcamTimelapseCardConfig extends LovelaceCardConfig {
   camera_entity: string;
   title?: string;
   /**
-   * How large the name over the picture is drawn. Small by default: the
-   * card's own title used to be the ha-card header, whose large type
-   * wrapped a two-word name over two lines on a phone.
+   * How large the name over the picture is drawn. Small by default, so a
+   * two-word name stays on one line on a phone.
    */
   title_size?: "small" | "medium" | "large";
   /** Show the camera's name when no `title` is set. */

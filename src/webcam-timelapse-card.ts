@@ -141,8 +141,8 @@ const FRAME_SETTLE_MS = 1500;
  * clock (~48 px) and the margins. Under 300 px the step buttons are
  * hidden and only the play button and the clock stay.
  */
-const DAY_ROW_CHROME_PX = 190;
-const DAY_ROW_CHROME_NARROW_PX = 110;
+const TIME_ROW_CHROME_PX = 190;
+const TIME_ROW_CHROME_NARROW_PX = 110;
 
 const LOOP_KEY = "webcam-timelapse:loop:";
 
@@ -284,7 +284,6 @@ export class WebcamTimelapseCard extends LitElement {
   private fullscreenLayer: HTMLElement | undefined;
   /** What the picture shows now: the src of the layer last revealed. */
   private shownSrc: string | undefined;
-  /** The archive cut into local days, rebuilt only when the index changes. */
   private daysCache?: { key: string; days: ArchiveDay[] };
 
   /** Not @state: derived from the playhead, never a reason to re-render. */
@@ -378,7 +377,8 @@ export class WebcamTimelapseCard extends LitElement {
     // Masonry balances its columns with this, and HA starts a card at
     // this many rows (capped at 8) when "Fit height to content" is turned
     // off. Measured in a 525 px column, 2026-11-01: the 4:3 stage plus
-    // the timeline is 478 px, 50 px to the unit; a title adds its header.
+    // the timeline is 478 px, 50 px to the unit (the archive timeline);
+    // the name row (a title, or show_name) adds one unit.
     return this.config?.title || this.config?.show_name ? 11 : 10;
   }
 
@@ -723,12 +723,12 @@ export class WebcamTimelapseCard extends LitElement {
   }
 
   private togglePlay = (): void => {
-    // Pressing play while parked on the newest frame should replay the
-    // archive, not do nothing. Sitting at the live edge is the default
-    // resting position, so "play" there almost always means "show me what
-    // happened", and there is nothing forward to advance into.
-    // The same holds at the end of a day on the day timeline: play there
-    // means "play this day", from its first frame.
+    // Pressing play on the last frame of the window (the newest frame, or
+    // the end of a day on the day timeline) replays the window from its
+    // first frame: the whole archive, or that one day. Sitting at the live
+    // edge is the default resting position, so "play" there almost always
+    // means "show me what happened", and there is nothing forward to
+    // advance into.
     const { from, to } = this.window;
     const ends = windowEnds(this.present, from, to);
     if (!this.playing && ends !== null && (this.atLive || this.position >= ends.last)) {
@@ -1580,7 +1580,8 @@ export class WebcamTimelapseCard extends LitElement {
   // --- full screen -------------------------------------------------
 
   /**
-   * Show the picture over the whole page; any tap or Escape closes it.
+   * Show the picture over the whole page. A tap, Escape, Enter or Space
+   * closes it; the arrow keys step.
    *
    * The frame on screen is shown, not the live image, so a viewer who
    * scrubbed to yesterday noon gets yesterday noon, larger. It keeps
@@ -2225,7 +2226,7 @@ export class WebcamTimelapseCard extends LitElement {
    * The day timeline's first row: the day, and the buttons that are not
    * transport.
    *
-   * ‹ date › on the left, then speed, back to now, and export: the same
+   * ‹ date › on the left, then speed, repeat, back to now, and export: the same
    * controls the picture's pill carries on the archive timeline, moved
    * off the picture so nothing covers it and next to the date they act
    * on. `min` and `max` keep the date picker inside the archive, and
@@ -2461,7 +2462,8 @@ export class WebcamTimelapseCard extends LitElement {
 
   /**
    * Where an export range sits on the scrubber, as percentages of the
-   * stretch it covers; null when none of it is on the day shown. Clipped
+   * stretch it covers; null when none of it is on the stretch the scrubber
+   * shows. Clipped
    * at the edges, so a range running into another day reads as going on
    * past the end of the bar.
    */
@@ -3038,16 +3040,6 @@ export class WebcamTimelapseCard extends LitElement {
   }
 
   /**
-   * Day and time ticks for the current window, recomputed only when an
-   * input actually changes.
-   *
-   * The day scan is O(frames) — it has to see every slot to notice a date
-   * change — and this runs inside render(), which fires on every frame
-   * swap. At one-minute capture that is a fortnight of slots scanned
-   * fifteen times a second during 8x playback, for a result that changes
-   * only when the archive grows or the card is resized.
-   */
-  /**
    * How wide the scrubber is, for spacing the ruler's labels. On the day
    * timeline it shares its row with the transport and the clock, so it is
    * that much narrower than the card; sized for the card, the labels
@@ -3055,10 +3047,21 @@ export class WebcamTimelapseCard extends LitElement {
    */
   private get rulerWidth(): number {
     if (!this.config?.day_timeline) return this.trackWidth;
-    const chrome = this.trackWidth + 24 < 300 ? DAY_ROW_CHROME_NARROW_PX : DAY_ROW_CHROME_PX;
+    const chrome = this.trackWidth + 24 < 300 ? TIME_ROW_CHROME_NARROW_PX : TIME_ROW_CHROME_PX;
     return Math.max(80, this.trackWidth - chrome);
   }
 
+  /**
+   * Day and time ticks for the current window, recomputed only when an
+   * input actually changes.
+   *
+   * The day scan is O(frames) — it has to see every slot to notice a date
+   * change — and this runs inside render(), which fires on every frame
+   * swap. At one-minute capture that is a fortnight of slots scanned
+   * fifteen times a second during 8x playback, for a result that changes
+   * only when the archive grows, the card is resized or, on the day
+   * timeline, the playhead moves to another day.
+   */
   private rulerFor(view: FrameIndex): { days: DayTick[]; times: TimeTick[] } {
     const key = [
       view.t0,

@@ -617,8 +617,8 @@ export const cardStyles = css`
   /* --- name ------------------------------------------------------- */
 
   /* The card's title or the camera's name, one line above the picture.
-     Not the ha-card header: its large type wrapped a two-word name over
-     two lines on a phone and cost the picture a row. */
+     Not the ha-card header: its large type wraps a two-word name onto
+     two lines on a phone and costs the picture a row. */
   .name {
     padding: 6px 12px;
     overflow: hidden;
@@ -646,8 +646,7 @@ export const cardStyles = css`
   /* Two rows under the picture instead of the pill over it: the day with
      the buttons that are not transport, then transport and the scrubber.
      On the card surface, so theme colours rather than the stage's white
-     on black. Wraps rather than overflows: on a narrow card the buttons
-     drop under the date instead of pushing the row past the edge. */
+     on black. */
   .dayrow,
   .timerow {
     display: flex;
@@ -660,6 +659,8 @@ export const cardStyles = css`
     --mdc-icon-size: 22px;
   }
 
+  /* Wraps rather than overflows: on a narrow card the buttons drop under
+     the date instead of pushing the row past the edge. */
   .dayrow {
     flex-wrap: wrap;
     padding-top: 6px;

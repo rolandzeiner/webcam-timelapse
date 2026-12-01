@@ -2,7 +2,7 @@
 
 A camera that shows nothing at night — a ski slope, a beach, a shop
 front — fills half its archive with black frames that cost disk, a
-playback that drags through them, and an export that has to skip them.
+playback that drags through them, and an export full of them.
 Active hours leave those slots out at capture time instead.
 
 The window is clock time at the home, read the same way as the capture
@@ -45,9 +45,9 @@ def active_window(config: Mapping[str, Any]) -> tuple[time, time] | None:
 def is_active(window: tuple[time, time] | None, moment: datetime) -> bool:
     """Whether a capture tick at ``moment`` should save a frame.
 
-    ``moment`` is the tick's own time, converted to the home's time zone,
-    rather than "now": a tick that runs a few seconds late must still be
-    judged by the slot it belongs to.
+    ``moment`` is when the tick fired, a few seconds past its slot (the
+    entry's capture second); it is converted to the home's time zone
+    first.
     """
     if window is None:
         return True

@@ -220,6 +220,9 @@ def _build_schema(
 
     `include_connection=False` is the options form: it leaves out the URL,
     SSL switch and credentials, which belong to reconfigure and reauth.
+    `guard` is the disk-space rule's current settings; when given (the
+    options form only), the shared *Disk space* section is added with them
+    as defaults.
     """
     fields: dict[Any, Any] = {
         vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, DEFAULT_NAME)): (

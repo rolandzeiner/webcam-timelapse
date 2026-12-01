@@ -3,10 +3,10 @@
  *
  * Pure module — no DOM, no Lit. The card's grid stays the one dense grid
  * of frames.ts; a day is only a window on it, `[from, to]` in grid
- * positions. Everything that already works on the grid (the presence
- * bitmap, the frame cache, the export range) keeps working unchanged, and
- * the day timeline is a question of which stretch of it the scrubber and
- * playback are allowed to cover.
+ * positions. Everything that works on the grid (the presence bitmap, the
+ * frame cache, the export range) needs no notion of days; the day
+ * timeline only decides which stretch of it the scrubber and playback
+ * cover.
  *
  * Days are cut where the formatted local date changes (dateBoundaries in
  * dayticks.ts), never at multiples of 86 400 s, so a 23- or 25-hour DST
@@ -150,7 +150,8 @@ export function nextInWindow(
  * makes the day arrows a way to compare the same view across days. The
  * time is read off the local wall clock, so a DST day lands on the same
  * clock time, not on the same number of seconds after midnight. Lands on
- * the nearest frame the day holds, later first.
+ * the first frame at or after that time on that day, else the last one
+ * before it.
  */
 export function sameTimeOn(
   index: FrameIndex,
