@@ -1205,6 +1205,7 @@ export class WebcamTimelapseCard extends LitElement {
       speed: this.speed,
       fullscreen: this.showingFullscreen,
       scrubbing: this.scrubbing,
+      storedWidth: this.index.frame_size?.[0] ?? null,
     });
   }
 

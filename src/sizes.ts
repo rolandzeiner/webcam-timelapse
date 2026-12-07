@@ -57,18 +57,23 @@ export function motionWidth(sizes: readonly number[], cssPixels: number): Width 
   return fitWidth(sizes, cssPixels, 1) ?? sizes[sizes.length - 1]!;
 }
 
-/** Copies are made up to this width; a camera with a copy this wide stores wider frames than that. */
-export const LARGEST_COPY = 1920;
+/**
+ * The widest frame as stored that playback may stream: about 8 MB decoded
+ * at 16:9, cheap enough several times a second.
+ */
+const PLAYBACK_STORED_MAX = 1920;
 
 /**
- * The widest frame playback may ask for when the picture wants more than
- * every copy: the original when it is no wider than the largest copy size
- * (the camera then has no copy that wide, and its frames are cheap), else
- * the largest copy.
+ * What playback shows when the picture wants more than every copy: the
+ * frame as stored when it is at most {@link PLAYBACK_STORED_MAX} wide, else
+ * the largest copy. Which copies exist says little about the stored width:
+ * the integration makes a copy only for frames at least twice as wide, so
+ * a 2560 px camera has 640 and 1280 but no 1920. Without a stored width
+ * (an older integration) the largest copy is the safe side.
  */
-function playbackCap(sizes: readonly number[]): Width {
-  const largest = sizes[sizes.length - 1]!;
-  return largest >= LARGEST_COPY ? largest : null;
+function playbackCap(sizes: readonly number[], storedWidth: number | null = null): Width {
+  if (storedWidth && storedWidth <= PLAYBACK_STORED_MAX) return null;
+  return sizes[sizes.length - 1]!;
 }
 
 /** What the picture should end up showing, given what it is doing. */
@@ -82,19 +87,22 @@ export function targetWidth(state: {
   fullscreen: boolean;
   /** The scrubber thumb is moving: every step wants a frame now, not a sharp one. */
   scrubbing?: boolean;
+  /** The stored frames' width (the index's `frame_size`), when the integration sends it. */
+  storedWidth?: number | null;
 }): Width {
   const { sizes } = state;
   if (sizes.length === 0) return null;
   if (state.scrubbing) return motionWidth(sizes, state.cssPixels);
   if (state.playing) {
-    // Never the frame as stored while playing: a 4K or wider original decodes
+    // A wide frame as stored is never played: a 4K or wider original decodes
     // to 30 MB or more and arrives several times a second, which ran Firefox
     // into gigabytes and its "page is slowing down" notice (full screen,
     // zoomed, several cards playing). The largest copy is plenty in motion;
     // the picture sharpens to the original once it stops.
     return state.speed > SMALL_ABOVE_SPEED
       ? motionWidth(sizes, state.cssPixels)
-      : (fitWidth(sizes, state.cssPixels, state.pixelRatio) ?? playbackCap(sizes));
+      : (fitWidth(sizes, state.cssPixels, state.pixelRatio) ??
+          playbackCap(sizes, state.storedWidth));
   }
   if (state.fullscreen) return null;
   return fitWidth(sizes, state.cssPixels, state.pixelRatio);

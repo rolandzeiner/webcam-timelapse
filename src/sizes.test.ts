@@ -67,22 +67,35 @@ describe("targetWidth", () => {
     expect(targetWidth({ ...laptop, playing: false })).toBeNull();
   });
 
-  it("never plays the frame as stored, however wide the picture or the zoom", () => {
+  it("never plays a wide frame as stored, however wide the picture or the zoom", () => {
     // Full screen on a HiDPI laptop, and zoomed in 4x there: wider than every copy.
-    const wide = { ...base, cssPixels: 1536, pixelRatio: 2 };
-    expect(targetWidth({ ...wide, playing: true })).toBe(SIZES[SIZES.length - 1]);
+    const wide = { ...base, cssPixels: 1536, pixelRatio: 2, storedWidth: 4902 };
+    expect(targetWidth({ ...wide, playing: true })).toBe(1920);
     expect(targetWidth({ ...wide, playing: true, fullscreen: true, cssPixels: 1536 * 4 })).toBe(
-      SIZES[SIZES.length - 1],
+      1920,
     );
     // Stopped, full screen still sharpens to the original.
     expect(targetWidth({ ...wide, playing: false, fullscreen: true })).toBeNull();
   });
 
-  it("plays the original of a camera that has no copy as wide as the largest size", () => {
-    // A 1280 px camera only has the 640 copy: its original is cheap and sharper.
+  it("caps a camera without a 1920 copy at its largest copy when its frames are wide", () => {
+    // 2560 px frames get 640 and 1280 copies only (a copy needs twice its width).
+    const qhd = { ...base, sizes: [640, 1280], cssPixels: 1536, pixelRatio: 2 };
+    expect(targetWidth({ ...qhd, playing: true, storedWidth: 2560 })).toBe(1280);
+    expect(targetWidth({ ...qhd, playing: true, storedWidth: 3839 })).toBe(1280);
+  });
+
+  it("plays the frame as stored when it is at most 1920 wide", () => {
     const wide = { ...base, sizes: [640], cssPixels: 1536, pixelRatio: 2 };
-    expect(targetWidth({ ...wide, playing: true })).toBeNull();
-    expect(targetWidth({ ...wide, sizes: [640, 1280], playing: true })).toBeNull();
+    expect(targetWidth({ ...wide, playing: true, storedWidth: 1280 })).toBeNull();
+    expect(targetWidth({ ...wide, playing: true, storedWidth: 1920 })).toBeNull();
+    expect(targetWidth({ ...wide, playing: true, storedWidth: 1921 })).toBe(640);
+  });
+
+  it("plays the largest copy when the stored width is unknown", () => {
+    const wide = { ...base, sizes: [640, 1280], cssPixels: 1536, pixelRatio: 2 };
+    expect(targetWidth({ ...wide, playing: true })).toBe(1280);
+    expect(targetWidth({ ...wide, playing: true, storedWidth: null })).toBe(1280);
   });
 
   it("drops to the smallest size at high speeds", () => {
