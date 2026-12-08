@@ -4,7 +4,15 @@ import "./editor";
  *
  * Scrub, play and inspect an archived still-image webcam.
  */
-import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import {
+  adoptStyles,
+  LitElement,
+  html,
+  nothing,
+  type PropertyValues,
+  render,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 
 import { cardStyles } from "./card-styles";
@@ -88,6 +96,7 @@ import {
   EMPTY_INDEX,
   fadeDurationMs,
   FrameCache,
+  SMALL_FRAME_CACHE_SIZE,
   type FrameIndex,
   frameReadiness,
   hasFrames,
@@ -110,9 +119,11 @@ import {
   windowAround,
 } from "./overlay-history";
 import { extentOf, sparkline } from "./sparkline";
+import { rank, sizedUrl, targetWidth, warmOrder, type Width, widthToShow } from "./sizes";
 import { type NightBand, nightBands } from "./sun";
 import type { HomeAssistant, LovelaceCardEditor, WebcamTimelapseCardConfig } from "./types";
 import { formatExtent, formatSpan, prefersReducedMotion, safeImageUri } from "./utils";
+import { NO_ZOOM, panBy, TAP_ZOOM, transformOf, wheelFactor, zoomAt, type ZoomView } from "./zoom";
 import { versionBanner } from "./version-banner";
 
 /**
@@ -124,6 +135,15 @@ import { versionBanner } from "./version-banner";
  * would take twenty minutes to play through.
  */
 const DEFAULT_SPEED = DEFAULTS.speed;
+
+/** Where a frame can come from: the camera's live picture, or the archive at a size. */
+interface FrameSource {
+  url: string;
+  archived: boolean;
+  /** The archived copy's width, `null` for the frame as stored (and the live picture). */
+  width: Width;
+}
+
 /** Ignore image loads while the thumb has moved within this window. */
 const SCRUB_QUIET_MS = 80;
 /**
@@ -136,6 +156,12 @@ const SCRUB_QUIET_MS = 80;
  * genuinely dead source still reports itself.
  */
 const FRAME_SETTLE_MS = 1500;
+/** A pointer that moves less than this is still a tap, not a drag. */
+const TAP_SLOP_PX = 10;
+/** A trackpad pinch's wheel deltas are small; this makes it zoom like a mouse wheel. */
+const PINCH_WHEEL_GAIN = 8;
+/** Two taps on the full-screen picture closer together than this are a double tap. */
+const DOUBLE_TAP_MS = 300;
 /**
  * What the time row takes besides the scrubber: ‹ ▶ › (124 px), the
  * clock (~48 px) and the margins. Under 300 px the step buttons are
@@ -143,6 +169,8 @@ const FRAME_SETTLE_MS = 1500;
  */
 const TIME_ROW_CHROME_PX = 190;
 const TIME_ROW_CHROME_NARROW_PX = 110;
+/** The card's padding on both sides together: the track is the card less this. */
+const CARD_INSET_PX = 24;
 
 const LOOP_KEY = "webcam-timelapse:loop:";
 
@@ -163,6 +191,57 @@ function storeLoopChoice(camera: string, loop: boolean): void {
   } catch {
     // Not remembered, which only costs the viewer one tap next time.
   }
+}
+
+/**
+ * Whether the browser asks to save data (a phone on a metered plan): then
+ * the card fetches no frames ahead, a day of which is several megabytes.
+ */
+function savingData(): boolean {
+  return (
+    (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
+  );
+}
+
+const ASPECT_KEY = "webcam-timelapse:aspect:";
+
+/**
+ * The frame shape this browser last saw for a camera, as `width / height`
+ * for CSS, so the stage is reserved at that shape before the first frame
+ * decodes. Without it every load would start at 4:3 and jump once.
+ */
+function readAspect(camera: string): string | undefined {
+  try {
+    const stored = window.localStorage.getItem(ASPECT_KEY + camera);
+    return stored !== null && /^[1-9]\d* \/ [1-9]\d*$/.test(stored) ? stored : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function storeAspect(camera: string, aspect: string): void {
+  try {
+    window.localStorage.setItem(ASPECT_KEY + camera, aspect);
+  } catch {
+    // Not remembered: the next load starts at 4:3 and adjusts once.
+  }
+}
+
+/**
+ * The stage's shape for a frame, as `width / height` in lowest terms for
+ * the CSS aspect-ratio, kept between square and 21:9. A portrait camera
+ * would otherwise make the stage taller than the screen on a full-width
+ * card, and a wide panorama too short for the controls drawn over it;
+ * beyond those limits the frame is letterboxed as before.
+ */
+export function aspectOf(width: number, height: number): string {
+  const w = Math.round(width);
+  const h = Math.round(height);
+  if (w < h) return "1 / 1";
+  if (w * 9 > h * 21) return "21 / 9";
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const d = gcd(w, h) || 1;
+  return `${w / d} / ${h / d}`;
 }
 
 interface WindowWithCustomCards extends Window {
@@ -282,6 +361,23 @@ export class WebcamTimelapseCard extends LitElement {
    * and nothing more.
    */
   private fullscreenLayer: HTMLElement | undefined;
+  /** The card's time row inside the full-screen layer, in a shadow root of its own. */
+  private fullscreenControls: HTMLElement | undefined;
+  /** The full-screen time row's width, for spacing its ruler; 0 until measured. */
+  private fullscreenRowWidth = 0;
+  private fullscreenResize: ResizeObserver | undefined;
+  /** The full-screen picture's box, which clips the zoomed frame. */
+  private fullscreenFrame: HTMLElement | undefined;
+  /** Zoom and pan of the full-screen picture; see zoom.ts. */
+  private zoom: ZoomView = NO_ZOOM;
+  /** Pointers down on the full-screen picture, for panning and pinching. */
+  private readonly pointers = new Map<number, { x: number; y: number }>();
+  /** The pointers moved since going down: what ends is a drag, not a tap. */
+  private pointerMoved = false;
+  /** How far the pointers have moved since going down, in CSS pixels. */
+  private pointerTravel = 0;
+  /** A single tap waiting to see whether a second one makes it a double tap. */
+  private tapTimer: number | undefined;
   /** What the picture shows now: the src of the layer last revealed. */
   private shownSrc: string | undefined;
   private daysCache?: { key: string; days: ArchiveDay[] };
@@ -294,6 +390,23 @@ export class WebcamTimelapseCard extends LitElement {
   private readonly frames = new FrameCache(
     (path) => this.hass?.fetchWithAuth?.(path) ?? Promise.reject(new Error("No hass")),
   );
+  /**
+   * The smallest copies, in their own larger cache: they are what a drag
+   * on the scrubber shows, and a day of them fits where a day of 4K frames
+   * would not. Kept apart so fetching sharp frames never evicts them.
+   */
+  private readonly smallFrames = new FrameCache(
+    (path) => this.hass?.fetchWithAuth?.(path) ?? Promise.reject(new Error("No hass")),
+    SMALL_FRAME_CACHE_SIZE,
+  );
+  /** The stage's shape as width and height, for getCardSize(); see applyAspect(). */
+  private stageAspect: [number, number] = [4, 3];
+  /** Whether the scrubber thumb is moving; cleared once the drag settles. */
+  private scrubbing = false;
+  /** The window whose small copies were fetched ahead (`from-to`), so it is done once. */
+  private warmedWindow: string | undefined;
+  /** Bumped to stop a warm-up in flight: a new window, playback, or the card leaving. */
+  private warmToken = 0;
   private ring = new PrefetchRing(prefetchDepth(1));
   /**
    * Furthest grid position already handed to the prefetch ring.
@@ -316,7 +429,7 @@ export class WebcamTimelapseCard extends LitElement {
    */
   private readonly swaps = new Coalescer(() => this.performSwap());
   private gains: Float32Array = new Float32Array(0);
-  private rulerCache?: { key: string; days: DayTick[]; times: TimeTick[] };
+  private rulerCache: { key: string; days: DayTick[]; times: TimeTick[] }[] = [];
   private autoplayPending = true;
 
   @query("img.layer.a") private layerA?: HTMLImageElement;
@@ -330,6 +443,8 @@ export class WebcamTimelapseCard extends LitElement {
   private pendingPosition: number | undefined;
   /** Last position a swap actually painted, so repeats cost nothing. */
   private loadedPosition: number | undefined;
+  /** The size of the frame on screen; see sizes.ts. */
+  private shownWidth: Width | undefined;
   private resizeObserver?: ResizeObserver;
   private intersectionObserver?: IntersectionObserver;
   private visible = true;
@@ -341,6 +456,7 @@ export class WebcamTimelapseCard extends LitElement {
     if (!config?.camera_entity) {
       throw new Error(localize("error.no_camera", this.hass?.locale?.language));
     }
+    const camera = this.config?.camera_entity;
     this.config = normaliseConfig({
       ...config,
       // Drop malformed rows rather than crashing render on a hand-edited
@@ -352,6 +468,14 @@ export class WebcamTimelapseCard extends LitElement {
     });
     this.speed = SPEEDS.includes(this.config.speed as never) ? this.config.speed : DEFAULT_SPEED;
     this.looping = readLoopChoice(this.config.camera_entity) ?? this.config.loop;
+    if (this.config.camera_entity !== camera) {
+      // Another camera (the editor can switch it) may share the frame size
+      // of the last one; forget it, so its first frame sets the shape
+      // again. Any other change keeps it: the frame on screen is not
+      // loaded again, and the export panel needs its size.
+      this.frameSize = null;
+      this.applyAspect(readAspect(this.config.camera_entity));
+    }
     // Size the ring for the speed the card actually starts at. Left at the
     // 1x default it held four slots while the window asked for sixteen, so
     // three quarters of every prefetch was dropped the moment it was
@@ -376,10 +500,13 @@ export class WebcamTimelapseCard extends LitElement {
   getCardSize(): number {
     // Masonry balances its columns with this, and HA starts a card at
     // this many rows (capped at 8) when "Fit height to content" is turned
-    // off. Measured in a 525 px column, 2026-11-01: the 4:3 stage plus
-    // the timeline is 478 px, 50 px to the unit (the archive timeline);
-    // the name row (a title, or show_name) adds one unit.
-    return this.config?.title || this.config?.show_name ? 11 : 10;
+    // off. Measured in a 525 px column, 2026-11-01: a 4:3 stage (394 px)
+    // plus the timeline (84 px) is 478 px, 50 px to the unit (the archive
+    // timeline); the name row (a title, or show_name) adds one unit. The
+    // stage takes the camera's shape, so its height is worked out from it.
+    const [width, height] = this.stageAspect;
+    const units = Math.ceil(((525 * height) / width + 84) / 50);
+    return units + (this.config?.title || this.config?.show_name ? 1 : 0);
   }
 
   getGridOptions(): Record<string, unknown> {
@@ -406,11 +533,14 @@ export class WebcamTimelapseCard extends LitElement {
     this.intersectionObserver = new IntersectionObserver((entries) => {
       this.onScreen = entries.some((entry) => entry.isIntersecting);
       this.reconcilePlayback();
+      // A card painted below the fold skipped its fetch-ahead; scrolled
+      // into view, it starts it now.
+      if (this.loadedPosition !== undefined) this.warmWindow();
     });
     this.intersectionObserver.observe(this);
     this.resizeObserver = new ResizeObserver((entries) => {
       const width = entries[0]?.contentRect.width;
-      if (width) this.trackWidth = width - 24;
+      if (width) this.trackWidth = width - CARD_INSET_PX;
     });
     this.resizeObserver.observe(this);
     // A dashboard view that is navigated away from and back re-attaches
@@ -430,7 +560,13 @@ export class WebcamTimelapseCard extends LitElement {
     if (this.indexTimer) window.clearTimeout(this.indexTimer);
     if (this.scrubSettle) window.clearTimeout(this.scrubSettle);
     this.ring.clear();
+    // A drag cut short by leaving the page never reaches its settle; back
+    // again, the picture must not stay at the motion size.
+    this.scrubbing = false;
+    this.warmToken++;
+    this.warmedWindow = undefined;
     this.frames.clear();
+    this.smallFrames.clear();
     this.unsubscribeExport();
     this.watching = false;
     this.closeFullscreen();
@@ -447,6 +583,7 @@ export class WebcamTimelapseCard extends LitElement {
     this.visible = document.visibilityState === "visible";
     this.reconcilePlayback();
     if (this.visible) void this.refreshIndex();
+    if (this.loadedPosition !== undefined) this.warmWindow();
   };
 
   /**
@@ -737,6 +874,10 @@ export class WebcamTimelapseCard extends LitElement {
     }
     this.playing = !this.playing;
     this.reconcilePlayback();
+    // Stopped: the frame playback left on screen may be a smaller size,
+    // and the fetch-ahead that playback stopped can carry on.
+    this.refineShown();
+    if (!this.playing) this.warmWindow();
   };
 
   /**
@@ -840,7 +981,7 @@ export class WebcamTimelapseCard extends LitElement {
     for (const source of candidates) {
       // An archived frame needs the access token an <img> cannot send, so
       // it arrives as an object URL. The live proxy carries its own token.
-      const url = source.archived ? await this.frames.get(source.url) : source.url;
+      const url = source.archived ? await this.cacheFor(source.width).get(source.url) : source.url;
       // Not fetched: the same as a 404, so on to the next source.
       if (url === null) continue;
       // Resolved against the same base the browser will use, so it can be
@@ -904,10 +1045,18 @@ export class WebcamTimelapseCard extends LitElement {
       this.useLayerA = !this.useLayerA;
       this.shownSrc = incoming.src;
       this.updateFullscreen();
-      this.noteFrameSize(incoming.naturalWidth, incoming.naturalHeight);
+      // The stored frame's size, which a copy on screen does not show.
+      const stored = this.index.frame_size;
+      if (stored) this.noteFrameSize(stored[0], stored[1]);
+      else if (source.width === null) {
+        this.noteFrameSize(incoming.naturalWidth, incoming.naturalHeight);
+      }
       this.loadedPosition = position;
+      this.shownWidth = source.width;
       this.frameError = undefined;
       this.requestUpdate();
+      this.refineShown();
+      this.warmWindow();
       return;
     }
 
@@ -1014,17 +1163,168 @@ export class WebcamTimelapseCard extends LitElement {
    * included as a fallback because it is the source this card actually
    * guarantees — it is on disk by definition.
    */
-  private frameSources(position: number): { url: string; archived: boolean }[] {
-    const sources: { url: string; archived: boolean }[] = [];
+  private frameSources(position: number): FrameSource[] {
+    const sources: FrameSource[] = [];
     const live = safeImageUri(
       this.hass?.states[this.config!.camera_entity]?.attributes.entity_picture as
         | string
         | undefined,
     );
-    if (position >= this.index.count - 1 && live) sources.push({ url: live, archived: false });
+    if (position >= this.index.count - 1 && live) {
+      sources.push({ url: live, archived: false, width: null });
+    }
     const archived = urlAt(this.index, position);
-    if (archived) sources.push({ url: archived, archived: true });
+    if (archived) {
+      // The sharpest size already here, up to what the picture needs; the
+      // smallest when none is, because it arrives quickest. refineShown
+      // swaps in the sharper one once it has arrived.
+      const width = widthToShow(
+        this.index.sizes ?? [],
+        this.frameWidth,
+        (candidate) => this.cacheFor(candidate).has(sizedUrl(archived, candidate)),
+        (candidate) => this.cacheFor(candidate).requested(sizedUrl(archived, candidate)),
+      );
+      sources.push({ url: sizedUrl(archived, width), archived: true, width });
+      // The frame as stored, when its copy cannot be had (a full disk the
+      // server could not write it to): a slower frame beats a missing one.
+      if (width !== null) sources.push({ url: archived, archived: true, width: null });
+    }
     return sources;
+  }
+
+  /**
+   * The size the picture should end up at: what fits it on screen,
+   * smaller during fast playback, the frame as stored in full screen.
+   */
+  private get frameWidth(): Width {
+    return targetWidth({
+      sizes: this.index.sizes ?? [],
+      cssPixels: this.pictureCssWidth,
+      pixelRatio: window.devicePixelRatio || 1,
+      playing: this.playing,
+      speed: this.speed,
+      fullscreen: this.showingFullscreen,
+      scrubbing: this.scrubbing,
+      storedWidth: this.index.frame_size?.[0] ?? null,
+    });
+  }
+
+  /**
+   * How wide the picture is on screen in CSS pixels. In the card it spans
+   * the card (trackWidth is the card less its padding); full screen, it
+   * is the picture box's width or its height times the frame's shape,
+   * whichever limit `contain` hits first, times the zoom.
+   */
+  private get pictureCssWidth(): number {
+    if (!this.showingFullscreen) return this.trackWidth + CARD_INSET_PX;
+    const [width, height] = this.frameSize ?? [16, 9];
+    const box = this.fullscreenFrame?.getBoundingClientRect();
+    const boxWidth = box?.width || window.innerWidth;
+    const boxHeight = box?.height || window.innerHeight;
+    return Math.min(boxWidth, (boxHeight * width) / height) * this.zoom.scale;
+  }
+
+  /** The smallest copies have a cache of their own; every other size shares one. */
+  private cacheFor(width: Width): FrameCache {
+    return width !== null && width === this.warmWidth ? this.smallFrames : this.frames;
+  }
+
+  /**
+   * The size fetched ahead: the smallest copy, full screen too. It is made
+   * at capture; a larger one is made on the first request, so fetching a
+   * day of them ahead would have the server make, and keep, a day of them.
+   * A drag full screen shows the small copy until the larger one is here.
+   */
+  private get warmWidth(): Width {
+    return this.index.sizes?.[0] ?? null;
+  }
+
+  /** Whether the frame is shown full screen, where it is sharpened up to the frame as stored. */
+  private get showingFullscreen(): boolean {
+    return this.fullscreenLayer !== undefined;
+  }
+
+  /**
+   * Swap the frame on screen for a sharper size once that has arrived,
+   * while the picture holds still. During playback the next frame comes
+   * along anyway, at the size playback asks for.
+   */
+  private refineShown(): void {
+    const position = this.loadedPosition;
+    const target = this.frameWidth;
+    if (
+      position === undefined ||
+      this.playing ||
+      this.shownWidth === undefined ||
+      rank(this.shownWidth) >= rank(target)
+    ) {
+      return;
+    }
+    void this.refine(position, target);
+  }
+
+  private async refine(position: number, width: Width): Promise<void> {
+    const archived = urlAt(this.index, position);
+    if (!archived) return;
+    const src = await this.cacheFor(width).get(sizedUrl(archived, width));
+    if (src === null || this.position !== position || this.playing) return;
+    // Decoded off screen first, so the swap that follows only paints it:
+    // the sharper frame fades in over the softer one, never over a blank.
+    const image = new Image();
+    image.src = src;
+    await image.decode().catch(() => undefined);
+    if (this.position !== position || this.playing) return;
+    void this.swapInFrame();
+  }
+
+  /**
+   * While the picture holds still, fetch the small copies of the window
+   * on screen (the day, with the day timeline), nearest the playhead
+   * first, two at a time. A first drag then shows frames already here
+   * instead of waiting on the server for each step: measured on a Home
+   * Assistant Yellow, an uncached frame took up to three seconds. Once
+   * per window; playback, a drag, a hidden tab or the card scrolling away
+   * stops it, and it picks up again the next time a frame is painted.
+   */
+  private warmWindow(): void {
+    const small = this.warmWidth;
+    if (
+      small === null ||
+      this.playing ||
+      this.scrubbing ||
+      !this.visible ||
+      !this.onScreen ||
+      savingData()
+    ) {
+      return;
+    }
+    const { from, to } = this.window;
+    const key = `${from}-${to}@${small}`;
+    if (this.warmedWindow === key) return;
+    this.warmedWindow = key;
+    const token = ++this.warmToken;
+    const index = this.index;
+    const order = warmOrder(from, to, this.position, (position) => this.present[position] !== 0);
+    const idle = (): boolean =>
+      token === this.warmToken &&
+      this.index === index &&
+      !this.playing &&
+      !this.scrubbing &&
+      this.visible &&
+      this.onScreen;
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      while (next < order.length && idle()) {
+        const url = urlAt(index, order[next++]!);
+        if (url) await this.smallFrames.get(sizedUrl(url, small));
+      }
+    };
+    void Promise.all([worker(), worker()]).then(() => {
+      // Stopped early: let the next painted frame start it again.
+      if (next < order.length && this.warmedWindow === key && token === this.warmToken) {
+        this.warmedWindow = undefined;
+      }
+    });
   }
 
   private prefetchAhead(): void {
@@ -1038,12 +1338,17 @@ export class WebcamTimelapseCard extends LitElement {
       this.cadence.stride,
       this.prefetchedThrough,
     );
+    // At the size playback shows, so the frames it reaches are the ones
+    // already fetched.
+    const width = this.frameWidth;
     for (const target of targets) {
       const url = urlAt(this.index, target);
       if (url) {
-        void this.frames.get(url).then((src) => {
-          if (src) this.ring.prefetch(src);
-        });
+        void this.cacheFor(width)
+          .get(sizedUrl(url, width))
+          .then((src) => {
+            if (src) this.ring.prefetch(src);
+          });
       }
       // Advance even when the URL could not be built, so a frame that
       // cannot be addressed is not retried on every tick forever.
@@ -1083,6 +1388,7 @@ export class WebcamTimelapseCard extends LitElement {
   private scrubTo(position: number): void {
     this.position = position;
     this.pendingPosition = position;
+    this.scrubbing = true;
 
     const now = performance.now();
     if (now - this.lastScrubAt >= SCRUB_QUIET_MS) {
@@ -1095,7 +1401,7 @@ export class WebcamTimelapseCard extends LitElement {
     if (this.scrubSettle) window.clearTimeout(this.scrubSettle);
     this.scrubSettle = window.setTimeout(() => {
       this.scrubSettle = undefined;
-      this.loadPendingPosition();
+      this.settleScrub();
     }, SCRUB_QUIET_MS);
   }
 
@@ -1121,8 +1427,19 @@ export class WebcamTimelapseCard extends LitElement {
     if (this.scrubSettle) window.clearTimeout(this.scrubSettle);
     this.scrubSettle = undefined;
     this.pendingPosition = Number((event.target as HTMLInputElement).value);
-    this.loadPendingPosition();
+    this.settleScrub();
   };
+
+  /**
+   * The drag has stopped: show the frame under the thumb, and sharpen it.
+   * The frame may already be up at the small size, which the load skips as
+   * a repeat, so the sharpening is asked for here as well.
+   */
+  private settleScrub(): void {
+    this.scrubbing = false;
+    this.loadPendingPosition();
+    this.refineShown();
+  }
 
   private jumpToNow = (): void => {
     this.playing = false;
@@ -1165,6 +1482,23 @@ export class WebcamTimelapseCard extends LitElement {
     if (width <= 0 || height <= 0) return;
     if (this.frameSize?.[0] === width && this.frameSize[1] === height) return;
     this.frameSize = [width, height];
+    // The stage takes the frame's own shape, so a 16:9 camera fills the
+    // card instead of sitting between black bars in a 4:3 box.
+    const aspect = aspectOf(width, height);
+    this.applyAspect(aspect);
+    if (this.config) storeAspect(this.config.camera_entity, aspect);
+  }
+
+  /**
+   * Set the stage's shape, or go back to the stylesheet's 4:3. Inline on
+   * the host, the element `--wtl-aspect` is defined on, so it replaces
+   * the stylesheet's value for this card only.
+   */
+  private applyAspect(aspect: string | undefined): void {
+    if (aspect) this.style.setProperty("--wtl-aspect", aspect);
+    else this.style.removeProperty("--wtl-aspect");
+    const [width, height] = (aspect ?? "4 / 3").split(" / ").map(Number);
+    this.stageAspect = [width || 4, height || 3];
   }
 
   /** Which way the crop slides, or null when the chosen format cuts nothing. */
@@ -1580,8 +1914,12 @@ export class WebcamTimelapseCard extends LitElement {
   // --- full screen -------------------------------------------------
 
   /**
-   * Show the picture over the whole page. A tap, Escape, Enter or Space
-   * closes it; the arrow keys step.
+   * Show the picture over the whole page, with the card's time row under
+   * it: step back, play or pause, step on, the scrubber and the clock. The
+   * wheel, a pinch, + and - zoom; a drag pans; a double tap toggles zoom;
+   * 0 shows the whole picture. A tap on the unzoomed picture or around it,
+   * the close button, Escape or Enter closes it; Space plays or pauses;
+   * the arrow keys step.
    *
    * The frame on screen is shown, not the live image, so a viewer who
    * scrubbed to yesterday noon gets yesterday noon, larger. It keeps
@@ -1605,58 +1943,331 @@ export class WebcamTimelapseCard extends LitElement {
       justifyContent: "center",
       background: "rgba(0, 0, 0, 0.92)",
       cursor: "zoom-out",
+      // The layer holds focus only to take the keys; Tab never lands on
+      // it. Without this, the first key press drew the browser's ring
+      // around the whole screen. The controls show their own.
+      outline: "none",
+      // 100dvh, not 100vh: on phones 100vh is the viewport with the
+      // browser's toolbars hidden, which pushes the time row under them.
+      height: "100dvh",
+      boxSizing: "border-box",
+      padding:
+        "env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) " +
+        "env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)",
+    });
+    // A fixed box the frame is fitted into, never the frame's own size:
+    // a smaller copy is scaled up and a larger one down, so the picture
+    // does not change size as it sharpens. The box clips the zoomed frame
+    // and takes the wheel and the pointers itself (touch-action: none),
+    // so a pinch zooms the picture rather than the page.
+    const frame = document.createElement("div");
+    Object.assign(frame.style, {
+      // Whatever the caption and the time row leave: a fixed box for the
+      // layout, whatever the frame's own size.
+      width: "100%",
+      flex: "1 1 0",
+      minHeight: "0",
+      overflow: "hidden",
+      touchAction: "none",
+      cursor: "zoom-in",
     });
     const image = document.createElement("img");
     image.alt = "";
+    image.draggable = false;
     Object.assign(image.style, {
-      maxWidth: "100vw",
-      maxHeight: "calc(100vh - 40px)",
+      width: "100%",
+      height: "100%",
       objectFit: "contain",
+      transformOrigin: "0 0",
     });
+    frame.append(image);
+    frame.addEventListener("wheel", this.onZoomWheel, { passive: false });
+    frame.addEventListener("pointerdown", this.onZoomPointerDown);
+    frame.addEventListener("pointermove", this.onZoomPointerMove);
+    frame.addEventListener("pointerup", this.onZoomPointerUp);
+    frame.addEventListener("pointercancel", this.onZoomPointerUp);
+    frame.addEventListener("click", this.onZoomTap);
+    const styles = (this.constructor as typeof WebcamTimelapseCard).elementStyles;
+    // Escape is not on a phone: a button to close, which also works zoomed.
+    // The card's own close button, as on the video player, in a shadow
+    // root with the card's styles like the time row below. Sized here,
+    // because the card's :host rule makes it a size container, which
+    // would collapse a box that sized itself to the button.
+    const close = document.createElement("div");
+    close.dataset.wtl = "close";
+    adoptStyles(close.attachShadow({ mode: "open" }), styles);
+    Object.assign(close.style, {
+      position: "absolute",
+      top: "calc(var(--ha-space-2, 8px) + env(safe-area-inset-top, 0px))",
+      right: "calc(var(--ha-space-2, 8px) + env(safe-area-inset-right, 0px))",
+      width: "44px",
+      height: "44px",
+    });
+    render(
+      html`<ha-icon-button
+        class="fullscreen-close"
+        .label=${this.t("actions.close_fullscreen")}
+        @click=${(event: Event) => {
+          event.stopPropagation();
+          this.closeFullscreen();
+        }}
+      >
+        <ha-icon icon="mdi:close"></ha-icon>
+      </ha-icon-button>`,
+      close.shadowRoot!,
+      { host: this },
+    );
     const caption = document.createElement("div");
+    caption.dataset.wtl = "caption";
     Object.assign(caption.style, {
+      flex: "none",
       color: "#fff",
-      font: "14px var(--ha-font-family-body, sans-serif)",
-      padding: "8px",
+      font: "var(--ha-font-size-m, 14px) var(--ha-font-family-body, sans-serif)",
+      // The time changes on every frame of playback: even figures keep
+      // the centred line from shaking.
+      fontVariantNumeric: "tabular-nums",
+      padding: "var(--ha-space-2, 8px)",
     });
-    layer.append(image, caption);
+    // The time row is the card's own template, rendered into a shadow root
+    // that adopts the card's styles: the same controls, the same handlers,
+    // kept current by updated(). On the card's surface colour, so it reads
+    // on the dark backdrop in either theme.
+    const controls = document.createElement("div");
+    controls.dataset.wtl = "controls";
+    adoptStyles(controls.attachShadow({ mode: "open" }), styles);
+    Object.assign(controls.style, {
+      width: "min(calc(100% - 16px), 960px)",
+      boxSizing: "border-box",
+      padding: "var(--ha-space-1, 4px) var(--ha-space-2, 8px)",
+      marginBottom: "var(--ha-space-2, 8px)",
+      flex: "none",
+      borderRadius: "var(--ha-card-border-radius, 12px)",
+      background: "var(--card-background-color, #fff)",
+      cursor: "default",
+    });
+    // Using the controls must not close the layer.
+    controls.addEventListener("click", (event) => event.stopPropagation());
+    layer.append(frame, caption, controls, close);
     layer.addEventListener("click", this.closeFullscreen);
     layer.addEventListener("keydown", this.onFullscreenKey);
+    // The wheel over the caption or the row must not scroll the dashboard
+    // behind the modal layer.
+    layer.addEventListener("wheel", (event) => event.preventDefault(), { passive: false });
     document.body.append(layer);
     this.fullscreenLayer = layer;
+    this.fullscreenControls = controls;
+    this.fullscreenFrame = frame;
+    this.zoom = NO_ZOOM;
+    this.fullscreenResize = new ResizeObserver((entries) => {
+      const width = Math.round(entries[0]?.contentRect.width ?? 0);
+      if (width === this.fullscreenRowWidth) return;
+      this.fullscreenRowWidth = width;
+      this.renderFullscreenControls();
+    });
+    this.fullscreenResize.observe(controls);
+    // Full screen is worth the frame as stored; it replaces the copy on
+    // screen once it has arrived, as the picture's own sharpening does.
+    this.refineShown();
+    // And the day's small copies, if playback or a drag stopped that.
+    this.warmWindow();
     this.updateFullscreen();
+    this.renderFullscreenControls();
     layer.focus();
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    this.renderFullscreenControls();
+  }
+
+  /** Bring the full-screen time row up to the card's state. */
+  private renderFullscreenControls(): void {
+    const controls = this.fullscreenControls;
+    if (!controls?.shadowRoot || !this.config) return;
+    const slot = slotAt(this.index, this.position);
+    // The ruler's labels spaced for this row, not for the card: the row is
+    // up to 960 px wide whatever the card's width. The transport and the
+    // clock share it, on the archive timeline too.
+    const row = this.fullscreenRowWidth;
+    const rulerWidth =
+      row > 0
+        ? Math.max(80, row - (row < 300 ? TIME_ROW_CHROME_NARROW_PX : TIME_ROW_CHROME_PX))
+        : this.rulerWidth;
+    render(this.renderTimeRow(slot, rulerWidth), controls.shadowRoot, { host: this });
   }
 
   private closeFullscreen = (): void => {
     const layer = this.fullscreenLayer;
     if (!layer) return;
     this.fullscreenLayer = undefined;
+    this.fullscreenControls = undefined;
+    this.fullscreenFrame = undefined;
+    this.fullscreenResize?.disconnect();
+    this.fullscreenResize = undefined;
+    this.fullscreenRowWidth = 0;
+    this.zoom = NO_ZOOM;
+    this.pointers.clear();
+    if (this.tapTimer !== undefined) window.clearTimeout(this.tapTimer);
+    this.tapTimer = undefined;
     layer.remove();
     // Focus back where the viewer opened it from.
     this.renderRoot.querySelector<HTMLElement>(".layers")?.focus();
   };
 
+  // --- full-screen zoom ---------------------------------------------
+
+  /** Draw the zoom, and say in the cursor what a drag or a tap will do. */
+  private setZoom(view: ZoomView): void {
+    this.zoom = view;
+    const frame = this.fullscreenFrame;
+    const image = frame?.querySelector("img");
+    if (!frame || !image) return;
+    image.style.transform = transformOf(view);
+    frame.style.cursor = view.scale > 1 ? "grab" : "zoom-in";
+  }
+
+  /** A point relative to the picture's box, and the box's size. */
+  private framePoint(x: number, y: number): { px: number; py: number; w: number; h: number } {
+    const rect = this.fullscreenFrame!.getBoundingClientRect();
+    return { px: x - rect.left, py: y - rect.top, w: rect.width, h: rect.height };
+  }
+
+  private onZoomWheel = (event: WheelEvent): void => {
+    event.preventDefault();
+    const { px, py, w, h } = this.framePoint(event.clientX, event.clientY);
+    // A trackpad pinch arrives as a wheel with ctrlKey and small deltas.
+    const delta = event.ctrlKey ? event.deltaY * PINCH_WHEEL_GAIN : event.deltaY;
+    this.setZoom(zoomAt(this.zoom, wheelFactor(delta, event.deltaMode), px, py, w, h));
+  };
+
+  private onZoomPointerDown = (event: PointerEvent): void => {
+    if (this.pointers.size === 0) {
+      this.pointerMoved = false;
+      this.pointerTravel = 0;
+    }
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+  };
+
+  private onZoomPointerMove = (event: PointerEvent): void => {
+    const before = this.pointers.get(event.pointerId);
+    if (!before) return;
+    const after = { x: event.clientX, y: event.clientY };
+    // A finger never lands perfectly still: only a move past the slop
+    // turns a tap into a drag.
+    this.pointerTravel += Math.hypot(after.x - before.x, after.y - before.y);
+    if (this.pointerTravel > TAP_SLOP_PX) this.pointerMoved = true;
+    const others = [...this.pointers].filter(([id]) => id !== event.pointerId);
+    this.pointers.set(event.pointerId, after);
+    const { w, h } = this.framePoint(0, 0);
+    if (others.length === 0) {
+      // One finger or the mouse: pan, when there is something to pan.
+      if (this.zoom.scale > 1) {
+        this.setZoom(panBy(this.zoom, after.x - before.x, after.y - before.y, w, h));
+      }
+      return;
+    }
+    // Two fingers: zoom by how far apart they moved, about their midpoint,
+    // and follow the midpoint as it moves.
+    const other = others[0]![1];
+    const was = Math.hypot(before.x - other.x, before.y - other.y);
+    const now = Math.hypot(after.x - other.x, after.y - other.y);
+    if (was === 0) return;
+    const mid = this.framePoint((after.x + other.x) / 2, (after.y + other.y) / 2);
+    const zoomed = zoomAt(this.zoom, now / was, mid.px, mid.py, w, h);
+    this.setZoom(panBy(zoomed, (after.x - before.x) / 2, (after.y - before.y) / 2, w, h));
+  };
+
+  private onZoomPointerUp = (event: PointerEvent): void => {
+    this.pointers.delete(event.pointerId);
+  };
+
+  /**
+   * A tap on the picture: twice quickly toggles zoom at that point; once
+   * closes full screen, unless the picture is zoomed (a tap is then most
+   * likely the end of looking around; the button or Escape closes). The
+   * end of a drag or a pinch is not a tap.
+   */
+  private onZoomTap = (event: MouseEvent): void => {
+    event.stopPropagation();
+    if (this.pointerMoved) return;
+    if (this.tapTimer !== undefined) {
+      window.clearTimeout(this.tapTimer);
+      this.tapTimer = undefined;
+      const { px, py, w, h } = this.framePoint(event.clientX, event.clientY);
+      this.setZoom(this.zoom.scale > 1 ? NO_ZOOM : zoomAt(NO_ZOOM, TAP_ZOOM, px, py, w, h));
+      return;
+    }
+    this.tapTimer = window.setTimeout(() => {
+      this.tapTimer = undefined;
+      if (this.zoom.scale === 1) this.closeFullscreen();
+    }, DOUBLE_TAP_MS);
+  };
+
   private onFullscreenKey = (event: KeyboardEvent): void => {
-    if (event.key === "Escape" || event.key === "Enter" || event.key === " ") {
+    // Enter, Space and the arrows aimed at a control (a button's Enter or
+    // Space, the scrubber's arrows) are the control's: they close, play and
+    // step only when the focus is on the layer itself.
+    const onControl = event.composedPath()[0] !== this.fullscreenLayer;
+    if (event.key === "Escape" || (event.key === "Enter" && !onControl)) {
       event.preventDefault();
       this.closeFullscreen();
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    } else if (
+      (event.key === "+" || event.key === "=" || event.key === "-") &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
+      event.preventDefault();
+      const { w, h } = this.framePoint(0, 0);
+      this.setZoom(zoomAt(this.zoom, event.key === "-" ? 1 / 1.5 : 1.5, w / 2, h / 2, w, h));
+    } else if (event.key === "0" && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      this.setZoom(NO_ZOOM);
+    } else if (event.key === " " && !onControl) {
+      event.preventDefault();
+      this.togglePlay();
+    } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !onControl) {
       event.preventDefault();
       this.stepBy(event.key === "ArrowLeft" ? -1 : 1);
     } else if (event.key === "Tab") {
-      // The layer is modal and holds nothing else to focus: Tab would
-      // otherwise walk on through the dashboard hidden behind it.
-      event.preventDefault();
+      this.trapTab(event);
     }
   };
+
+  /**
+   * The layer is modal: Tab cycles through its controls instead of walking
+   * on through the dashboard hidden behind it. Only the wrap at either end
+   * is handled; between two controls the browser moves the focus.
+   */
+  private trapTab(event: KeyboardEvent): void {
+    const focusable = [
+      ...(this.fullscreenControls?.shadowRoot?.querySelectorAll<HTMLElement>(
+        "ha-icon-button, input",
+      ) ?? []),
+      ...(this.fullscreenLayer
+        ?.querySelector('[data-wtl="close"]')
+        ?.shadowRoot?.querySelectorAll<HTMLElement>("ha-icon-button") ?? []),
+    ];
+    // Every control sits in a shadow root (the row's, the close button's,
+    // ha-icon-button's own), so at the layer the event's target is a host:
+    // the control is found anywhere in the composed path. -1 when the focus
+    // is on the layer itself, which counts as both ends.
+    const path = event.composedPath();
+    const at = focusable.findIndex((element) => path.includes(element));
+    const last = focusable.length - 1;
+    const atStart = at <= 0;
+    const atEnd = at === -1 || at === last;
+    if (event.shiftKey ? !atStart : !atEnd) return;
+    event.preventDefault();
+    focusable[event.shiftKey ? last : 0]?.focus();
+  }
 
   /** Bring the open full-screen layer up to the frame on the stage. */
   private updateFullscreen(): void {
     const layer = this.fullscreenLayer;
     if (!layer || !this.shownSrc) return;
     const image = layer.querySelector("img");
-    const caption = layer.querySelector("div");
+    const caption = layer.querySelector<HTMLElement>('[data-wtl="caption"]');
     if (!image || !caption) return;
     if (image.src !== this.shownSrc) image.src = this.shownSrc;
     image.style.filter = this.frameFilter;
@@ -2301,11 +2912,11 @@ export class WebcamTimelapseCard extends LitElement {
    * The day timeline's second row: ‹ ▶ › and the scrubber over the day,
    * with the clock time of the frame on the right.
    */
-  private renderTimeRow(slot: number | null): TemplateResult {
+  private renderTimeRow(slot: number | null, rulerWidth = this.rulerWidth): TemplateResult {
     return html`
       <div class="timerow">
         ${this.renderTransport("mdi:chevron-left", "mdi:chevron-right")}
-        ${this.renderTimeline(slot)}
+        ${this.renderTimeline(slot, rulerWidth)}
         <span class="clock">
           ${slot === null ? "–" : formatClock(slot, this.timeZone, this.language)}
         </span>
@@ -2326,7 +2937,7 @@ export class WebcamTimelapseCard extends LitElement {
    * Dates sit above the bar and clock times below, both keyed off the
    * same percentage as the marks, so the three bands cannot drift apart.
    */
-  private renderTimeline(slot: number | null): TemplateResult {
+  private renderTimeline(slot: number | null, rulerWidth = this.rulerWidth): TemplateResult {
     // The stretch this scrubber covers, and the index rebased onto it, so
     // the ruler, the nights and the gap runs draw the day by being handed
     // the day. On the archive timeline both are simply the archive.
@@ -2337,7 +2948,7 @@ export class WebcamTimelapseCard extends LitElement {
     const fill = ((this.position - from) / last) * 100;
     const ticks = this.config?.show_dayticks === true;
     const { days, times } = ticks
-      ? this.rulerFor(view)
+      ? this.rulerFor(view, rulerWidth)
       : { days: [] as DayTick[], times: [] as TimeTick[] };
 
     // Independent of show_dayticks: night is context for the footage, not
@@ -3047,7 +3658,8 @@ export class WebcamTimelapseCard extends LitElement {
    */
   private get rulerWidth(): number {
     if (!this.config?.day_timeline) return this.trackWidth;
-    const chrome = this.trackWidth + 24 < 300 ? TIME_ROW_CHROME_NARROW_PX : TIME_ROW_CHROME_PX;
+    const chrome =
+      this.trackWidth + CARD_INSET_PX < 300 ? TIME_ROW_CHROME_NARROW_PX : TIME_ROW_CHROME_PX;
     return Math.max(80, this.trackWidth - chrome);
   }
 
@@ -3061,24 +3673,29 @@ export class WebcamTimelapseCard extends LitElement {
    * fifteen times a second during 8x playback, for a result that changes
    * only when the archive grows, the card is resized or, on the day
    * timeline, the playhead moves to another day.
+   *
+   * Two results are kept: the card's row and, while full screen is open,
+   * that row's, which is as wide as the screen allows. With one, the two
+   * would push each other out on every frame of playback.
    */
-  private rulerFor(view: FrameIndex): { days: DayTick[]; times: TimeTick[] } {
+  private rulerFor(view: FrameIndex, width: number): { days: DayTick[]; times: TimeTick[] } {
     const key = [
       view.t0,
       view.count,
       view.step,
-      Math.round(this.rulerWidth),
+      Math.round(width),
       this.timeZone,
       this.language,
     ].join("|");
-    if (this.rulerCache?.key !== key) {
-      this.rulerCache = {
-        key,
-        days: dayTicks(view, this.timeZone, this.language, this.rulerWidth),
-        times: timeTicks(view, this.timeZone, this.language, this.rulerWidth),
-      };
-    }
-    return this.rulerCache;
+    const held = this.rulerCache.find((entry) => entry.key === key);
+    if (held) return held;
+    const entry = {
+      key,
+      days: dayTicks(view, this.timeZone, this.language, width),
+      times: timeTicks(view, this.timeZone, this.language, width),
+    };
+    this.rulerCache = [entry, ...this.rulerCache].slice(0, 2);
+    return entry;
   }
 }
 

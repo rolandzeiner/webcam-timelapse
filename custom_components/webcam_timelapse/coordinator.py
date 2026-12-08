@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import zlib
 from collections.abc import Callable, Mapping
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -48,13 +50,14 @@ from .const import (
     DEFAULT_QUALITY,
     DEFAULT_RETENTION_DAYS,
     DOMAIN,
+    FRAME_SIZES,
     STORAGE_SUBDIR,
 )
 from .disk_guard import disk_usage, get_guard
 from .disk_policy import gb_to_bytes, prune_to_size
-from .encode import ImageDecodeError, encode_webp, measure_luma
+from .encode import ImageDecodeError, encode_webp, frame_size, measure_luma
 from .lights import CaptureLights, lights_mode, lights_window
-from .schedule import active_window, is_active
+from .schedule import active_hours, is_active
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -140,7 +143,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         self.frames_dir: Path = entry_frames_dir(hass, entry.entry_id, config)
 
-        self.active_window = active_window(config)
+        self.active_hours = active_hours(config)
 
         self.step: int = self.interval_minutes * 60
         self.capture_second: int = capture_second_for(entry.entry_id)
@@ -157,6 +160,11 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Live-capture state
         self.last_frame: bytes | None = None
         self.last_frame_slot: int | None = None
+        #: Width and height of the newest stored frame, for the card's export
+        #: panel and its choice of sizes: the card itself may only ever see
+        #: the smaller copies. Read from the newest frame once, then kept up
+        #: to date by every capture.
+        self.frame_size: tuple[int, int] | None = None
         self._validators = CacheValidators()
         self._last_digest: str | None = None
         self._frozen_ticks = 0
@@ -262,7 +270,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Outside the active hours the slot is simply left empty. Not a
         # pause: the camera stays online, and the grid keeps its phase so
         # the first frame of the morning lands on the usual boundary.
-        if not is_active(self.active_window, now):
+        if not is_active(self.hass, self.active_hours, now):
             return
         # The disk-space rule is holding captures (stop_capture): the slot
         # stays empty until there is room again.
@@ -433,9 +441,22 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._last_digest = result.digest
             self._clear_offline_issue()
 
+            small = FRAME_SIZES[0]
             try:
+                # The smallest copy is what a drag on the card's scrubber
+                # shows. Made now, from the image already decoded, it is
+                # there before anyone scrubs; the frame view would otherwise
+                # make it on the first request, which on a small board takes
+                # longer than the card's whole budget for a frame. Larger
+                # copies stay on request: they are asked for one at a time.
                 frame = await self.hass.async_add_executor_job(
-                    encode_webp, result.raw, self.max_width, self.quality
+                    partial(
+                        encode_webp,
+                        result.raw,
+                        self.max_width,
+                        self.quality,
+                        copy_width=small,
+                    )
                 )
             except ImageDecodeError as err:
                 raise UpdateFailed(
@@ -447,11 +468,26 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             def _persist() -> None:
                 frame_store.write_frame(self.frames_dir, slot, frame.data)
                 frame_store.append_luma(self.frames_dir, slot, frame.luma)
+                if frame.copy is None:
+                    return
+                try:
+                    sized = frame_store.write_sized(
+                        self.frames_dir, slot, small, frame.copy
+                    )
+                except OSError as err:
+                    _LOGGER.debug("No %s px copy of slot %s: %s", small, slot, err)
+                    return
+                # The disk-space rule runs on other threads: a frame pruned
+                # while its copy was written takes the copy with it, as the
+                # frame view's copies do.
+                if not frame_store.frame_path(self.frames_dir, slot).is_file():
+                    sized.unlink(missing_ok=True)
 
             await self.hass.async_add_executor_job(_persist)
 
             self.last_frame = frame.data
             self.last_frame_slot = slot
+            self.frame_size = (frame.width, frame.height)
             return True
 
     # ------------------------------------------------------------------
@@ -537,6 +573,12 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     len(off_grid),
                     self.interval_minutes,
                 )
+
+            if self.frame_size is None and slots:
+                raw = frame_store.read_frame(self.frames_dir, slots[-1])
+                if raw is not None:
+                    with contextlib.suppress(ImageDecodeError):
+                        self.frame_size = frame_size(raw)
 
             return {
                 "index": frame_store.build_index(slots, self.step),

@@ -89,6 +89,8 @@ CONF_LIGHTS_WINDOW_END: Final = "lights_window_end"
 CONF_ACTIVE_HOURS: Final = "active_hours"
 CONF_ACTIVE_START: Final = "active_start"
 CONF_ACTIVE_END: Final = "active_end"
+# Active hours from sunrise to sunset instead of the two times above.
+CONF_ACTIVE_SUN: Final = "active_sun"
 # Read, never written: the on/off switch that `lights_mode` replaced. An
 # entry saved before the mode existed still carries it, and "night" is what
 # it meant.
@@ -161,6 +163,12 @@ CAPTURE_SECOND_MIN: Final = 5
 CAPTURE_SECOND_MAX: Final = 29
 
 ALLOWED_MAX_WIDTHS: Final[tuple[int, ...]] = (0, 640, 800, 1024, 1280, 1600, 1920)
+
+# Widths the frame view can downscale to (``?w=``), smallest first. A card
+# asks for the one that fits the picture on screen, so a phone does not
+# decode a 4K frame for every frame of playback. Few on purpose: every
+# width is another copy of the archive on disk, made on first request.
+FRAME_SIZES: Final[tuple[int, ...]] = (640, 1280, 1920)
 
 # 0 = no age limit: frames stay until the size cap or the low-disk rule
 # removes them; with neither set, nothing does.
