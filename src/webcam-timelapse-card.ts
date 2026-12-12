@@ -1146,7 +1146,7 @@ export class WebcamTimelapseCard extends LitElement {
     // Commit the 0 before animating. Without a forced reflow the browser
     // coalesces both writes into one style recalculation, sees only the
     // final value, and runs no transition at all.
-    void incoming.offsetWidth;
+    incoming.getBoundingClientRect();
     // Linear, not ease-in-out: with an opaque backdrop the opacity IS the
     // blend ratio between two images, and easing it makes the midpoint
     // linger on a half-and-half double exposure.
