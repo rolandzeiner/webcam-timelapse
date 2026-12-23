@@ -117,7 +117,10 @@ jobs:
       - name: Run mypy (strict)
         run: mypy --strict --ignore-missing-imports custom_components/webcam_timelapse
       - name: Run tests
-        run: pytest tests/ -v
+        # Four pytest-xdist workers (PHACC brings the plugin): 26 s -> 12 s on
+        # an 8-core Mac, 2026-12; eight were no faster. Not in pytest.ini,
+        # where starting the workers would slow every single-file run.
+        run: pytest tests/ -v -n 4
 
   validate-card:
     # Rebuilds the Lovelace card bundle from src/ and verifies the output

@@ -95,7 +95,7 @@ Copy `custom_components/webcam_timelapse/` into your Home Assistant config's `cu
 
 ```bash
 # Python
-pytest tests/ -v
+pytest tests/ -v -n 4
 mypy --strict --ignore-missing-imports custom_components/webcam_timelapse
 ruff check .
 ruff format --check .                     # separate: `ruff check` never inspects formatting
