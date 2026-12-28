@@ -514,6 +514,8 @@ export function exportRequest(
     deflicker: Math.min(100, Math.max(0, Math.round(normaliseConfig(config).deflicker))),
     timestamp: choices.timestamp,
     timestamp_size: clampSize(choices.timestampSize, TIMESTAMP_SIZE),
+    // As on the picture. Only when it is on, like daily_time below.
+    ...(normaliseConfig(config).show_timezone && { timestamp_timezone: true }),
     overlay: choices.readings ? overlayRequest(config, resolveColor) : null,
     readings_size: clampSize(choices.readingsSize, READINGS_SIZE),
     readings_position: choices.positions.right ?? null,

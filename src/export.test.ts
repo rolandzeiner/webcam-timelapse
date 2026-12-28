@@ -319,6 +319,20 @@ describe("request", () => {
     expect(start({})).not.toHaveProperty("daily_time");
   });
 
+  it("names the timezone when the card does", () => {
+    const start = (show_timezone?: boolean): unknown =>
+      exportRequest(
+        config(show_timezone === undefined ? {} : { show_timezone }),
+        index(10),
+        { start: 0, end: 9 },
+        choices,
+        "en",
+        resolve,
+      );
+    expect(start(true)).toMatchObject({ timestamp_timezone: true });
+    expect(start()).not.toHaveProperty("timestamp_timezone");
+  });
+
   it("leaves the readings out when they are switched off", () => {
     const request = exportRequest(
       config({ entities: [{ entity: "sensor.co2" }] }),

@@ -426,6 +426,10 @@
           "name": "Date and time size",
           "description": "Width of the date and time, as a percentage of the video's width."
         },
+        "timestamp_timezone": {
+          "name": "Show the timezone",
+          "description": "Adds the timezone to the date and time, such as CET."
+        },
         "overlay": {
           "name": "Sensor readings",
           "description": "Readings to draw on the video, in the same form as the card's configuration: entities, entities_left, overlay_title, overlay_title_left, graph_hours, show_graph and show_sun."

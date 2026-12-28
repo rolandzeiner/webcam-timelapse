@@ -1091,6 +1091,7 @@ async def test_overlay_carries_the_sizes_and_positions_asked_for(
     )
     assert default is not None
     assert (default.readings_width, default.stamp_width) == (0.30, 0.15)
+    assert default.stamp_zone is False
     # Each block where the card has it.
     assert [group.position for group in default.groups] == [None, None]
 
@@ -1100,6 +1101,7 @@ async def test_overlay_carries_the_sizes_and_positions_asked_for(
             overlay=overlay,
             readings_size=45,
             timestamp_size=8,
+            timestamp_timezone=True,
             readings_position="top",
             readings_position_left="bottom",
         ),
@@ -1108,6 +1110,7 @@ async def test_overlay_carries_the_sizes_and_positions_asked_for(
     )
     assert custom is not None
     assert (custom.readings_width, custom.stamp_width) == (0.45, 0.08)
+    assert custom.stamp_zone is True
     positions = {group.side: group.position for group in custom.groups}
     assert positions == {"right": "top", "left": "bottom"}
 

@@ -79,6 +79,10 @@ export_video:
           step: 1
           mode: slider
           unit_of_measurement: "%"
+    timestamp_timezone:
+      default: false
+      selector:
+        boolean:
     overlay:
       selector:
         object:

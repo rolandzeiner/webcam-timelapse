@@ -394,6 +394,7 @@ async def test_service_passes_sizes_and_positions_through(
                 "overlay": {"entities": [{"entity": "sensor.co2"}]},
                 "readings_size": 25,
                 "timestamp_size": 10,
+                "timestamp_timezone": True,
                 "readings_position": "bottom",
                 "aspect": "portrait",
                 "crop_position": 20,
@@ -405,6 +406,7 @@ async def test_service_passes_sizes_and_positions_through(
 
     (options,) = seen
     assert (options.readings_size, options.timestamp_size) == (25, 10)
+    assert options.timestamp_timezone is True
     assert options.readings_position == "bottom"
     assert options.readings_position_left is None
     assert (options.aspect, options.crop_position, options.every) == ("portrait", 20, 5)

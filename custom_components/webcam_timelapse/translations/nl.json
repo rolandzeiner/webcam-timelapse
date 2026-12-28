@@ -426,6 +426,10 @@
           "name": "Grootte van datum en tijd",
           "description": "Breedte van de datum en tijd als percentage van de videobreedte."
         },
+        "timestamp_timezone": {
+          "name": "Tijdzone tonen",
+          "description": "Voegt de tijdzone toe aan de datum en tijd, bijvoorbeeld CET."
+        },
         "overlay": {
           "name": "Sensormetingen",
           "description": "Sensormetingen die in de video worden getoond, met dezelfde instellingen als de kaart: entities, entities_left, overlay_title, overlay_title_left, graph_hours, show_graph en show_sun."

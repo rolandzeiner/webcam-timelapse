@@ -173,6 +173,7 @@ EXPORT_FIELDS: Final[dict[vol.Marker, Any]] = {
         vol.Coerce(int),
         vol.Range(min=MIN_EXPORT_TIMESTAMP_SIZE, max=MAX_EXPORT_TIMESTAMP_SIZE),
     ),
+    vol.Optional("timestamp_timezone", default=False): cv.boolean,
     vol.Optional("overlay"): vol.Any(None, OVERLAY_SCHEMA),
     vol.Optional("readings_size", default=DEFAULT_EXPORT_READINGS_SIZE): vol.All(
         vol.Coerce(int),
@@ -211,6 +212,8 @@ class ExportOptions:
     timestamp: bool = True
     #: Width of the date-and-time stamp, as a percentage of the video's.
     timestamp_size: int = DEFAULT_EXPORT_TIMESTAMP_SIZE
+    #: Name the timezone after the date and time.
+    timestamp_timezone: bool = False
     #: The card's overlay config (see OVERLAY_SCHEMA), or None for none.
     overlay: Mapping[str, Any] | None = None
     #: Width of the widest readings block, as a percentage of the video's.
@@ -248,6 +251,7 @@ class ExportOptions:
             deflicker=data["deflicker"],
             timestamp=data["timestamp"],
             timestamp_size=data["timestamp_size"],
+            timestamp_timezone=data["timestamp_timezone"],
             overlay=data.get("overlay"),
             readings_size=data["readings_size"],
             readings_position=data.get("readings_position"),
@@ -767,6 +771,7 @@ async def async_build_overlay(
         ),
         language=options.language or hass.config.language,
         show_stamp=options.timestamp,
+        stamp_zone=options.timestamp_timezone,
         readings_width=options.readings_size / 100,
         stamp_width=options.timestamp_size / 100,
     )

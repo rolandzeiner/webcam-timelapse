@@ -82,7 +82,7 @@
       "overlay_title": "Wird über den Messwerten angezeigt. Leer lassen für keine Überschrift.",
       "overlay_title_left": "Wird über den Messwerten angezeigt. Leer lassen für keine Überschrift.",
       "show_sun": "Hinterlegt die Stunden zwischen Sonnenuntergang und Sonnenaufgang in der Zeitleiste und in den Diagrammen, nach dem Standort deines Home Assistant.",
-      "show_timezone": "Ergänzt Datum und Uhrzeit auf dem Bild um die Zeitzone. Die Karte zeigt die Zeitzone von Home Assistant, nicht die deines Browsers.",
+      "show_timezone": "Ergänzt Datum und Uhrzeit um die Zeitzone, auf dem Bild und in exportierten Videos. Die Karte zeigt die Zeitzone von Home Assistant, nicht die deines Browsers.",
       "show_export": "Fügt der Wiedergabeleiste eine Export-Schaltfläche hinzu. Das Video wird von Home Assistant gerendert und im Medienordner gespeichert.",
       "show_compare": "Fügt eine Schaltfläche hinzu, die zwei Zeitpunkte in einem Bild zeigt, mit einer Trennlinie zum Verschieben.",
       "day_timeline": "Der Zeitregler umfasst den gewählten Tag, mit Datumsauswahl und Tagespfeilen. Aus: ein Zeitregler über das ganze Archiv.",

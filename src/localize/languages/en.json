@@ -82,7 +82,7 @@
       "overlay_title": "Shown above the readings. Leave empty for no heading.",
       "overlay_title_left": "Shown above the readings. Leave empty for no heading.",
       "show_sun": "Shades the hours between sunset and sunrise on the timeline and the graphs, using your Home Assistant location.",
-      "show_timezone": "Adds the timezone to the date and time on the picture. The card shows Home Assistant's timezone, not your browser's.",
+      "show_timezone": "Adds the timezone to the date and time, on the picture and in exported videos. The card shows Home Assistant's timezone, not your browser's.",
       "show_export": "Adds an export button to the player bar. The video is rendered by Home Assistant and saved to the media folder.",
       "show_compare": "Adds a button that puts two dates on one picture, with a divider to drag between them.",
       "day_timeline": "The scrubber covers the chosen day, with a date picker and day arrows. Off: one scrubber across the whole archive.",

@@ -187,7 +187,7 @@ actions:
       entry_id: 01ABCDEF...
 ```
 
-**`export_video` finishes when the video is written**, which can take minutes, and returns where it is, so the next step of an automation can send it somewhere. `start` and `end` are optional and default to the whole archive. `overlay` takes the readings in the same form as the card's configuration. `readings_size`, `timestamp_size`, `readings_position`, `readings_position_left`, `aspect` (`native`, `landscape` for 16:9, `portrait` for 9:16 or `square`), `crop_position` (0 to 100, 50 is the middle) and `every` (use every nth frame) work as in the card's export panel. `daily_time` (`"12:00"`) uses one picture per day, the one nearest that time.
+**`export_video` finishes when the video is written**, which can take minutes, and returns where it is, so the next step of an automation can send it somewhere. `start` and `end` are optional and default to the whole archive. `overlay` takes the readings in the same form as the card's configuration. `readings_size`, `timestamp_size`, `readings_position`, `readings_position_left`, `aspect` (`native`, `landscape` for 16:9, `portrait` for 9:16 or `square`), `crop_position` (0 to 100, 50 is the middle) and `every` (use every nth frame) work as in the card's export panel. `daily_time` (`"12:00"`) uses one picture per day, the one nearest that time. `timestamp_timezone: true` adds the timezone to the date and time.
 
 ## Cards
 
@@ -216,7 +216,7 @@ Every option is also in the visual editor.
 | `show_dayticks` | `true` | Show day markers on the scrubber |
 | `show_graph` | `true` | Show sparklines for rows with `graph: true` |
 | `show_sun` | `false` | Shade night behind the charts and the scrubber |
-| `show_timezone` | `false` | Add the timezone to the date and time on the picture. The card always shows Home Assistant's timezone, not the browser's |
+| `show_timezone` | `false` | Add the timezone to the date and time, on the picture and in exported videos. The card always shows Home Assistant's timezone, not the browser's |
 | `graph_hours` | `24` | Window of each sparkline in hours, centred on the playhead |
 | `deflicker` | `50` | Smooth cloud flicker, 0 to 100. `0` turns it off |
 | `show_compare` | `true` | Show the **Compare two dates** button |
@@ -360,7 +360,7 @@ The chosen stretch is tinted on the bar, with a grip at each end. Drag one and t
 
 **A crop has only the pixels the frames have.** Portrait from frames stored at 1024 × 576 is 324 × 576, which looks soft on a phone, and the card tells you when a crop is that small. For sharper portrait videos, choose a larger **Resize to**. It applies to frames captured from then on.
 
-**Sensor readings** draws the card's overlay blocks on every frame, each showing the value from the moment that frame was captured. **Date and time** stamps each frame in the top-left corner. Both can be switched off.
+**Sensor readings** draws the card's overlay blocks on every frame, each showing the value from the moment that frame was captured. **Date and time** stamps each frame in the top-left corner, with the timezone if the card shows it (`show_timezone`). Both can be switched off.
 
 - **Each has a size**, as a share of the video's width: 30 % for the readings and 15 % for the date and time by default. A long sensor name is shortened instead of shrinking every reading, and text never gets too small to survive video compression.
 - **The readings can sit left, right, top or bottom.** Left and right are the bottom corners, as on the card. Top and bottom centre the block on that edge. Two blocks in the same place are stacked, and a block at the top keeps clear of the date and time.

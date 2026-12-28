@@ -82,7 +82,7 @@
       "overlay_title": "Verschijnt boven de metingen. Laat leeg om de kop weg te laten.",
       "overlay_title_left": "Verschijnt boven de metingen. Laat leeg om de kop weg te laten.",
       "show_sun": "Markeert op de tijdlijn en in de grafieken de uren tussen zonsondergang en zonsopgang op je Home Assistant-locatie.",
-      "show_timezone": "Voegt de tijdzone toe aan de datum en tijd op het beeld. De kaart toont de tijdzone van Home Assistant, niet die van je browser.",
+      "show_timezone": "Voegt de tijdzone toe aan de datum en tijd, op het beeld en in geëxporteerde video's. De kaart toont de tijdzone van Home Assistant, niet die van je browser.",
       "show_export": "Voegt een exportknop toe aan de afspeelbalk. Home Assistant maakt de video en slaat deze op in de mediamap.",
       "show_compare": "Voegt een knop toe die twee momenten in één beeld toont, met een scheidingslijn die je kunt verslepen.",
       "day_timeline": "De tijdlijn toont de gekozen dag, met een datumkiezer en pijlen om van dag te wisselen. Schakel dit uit om het hele archief op één tijdlijn te tonen.",
