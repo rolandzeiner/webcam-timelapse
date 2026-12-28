@@ -182,7 +182,7 @@ The card's strings live in `src/localize/languages/{de,en,nl}.json`. `src/locali
 - Every platform module sets `PARALLEL_UPDATES = 0`.
 - `encode.py`, `frame_store.py`, `overlay.py` and `deflicker.py` import nothing from `homeassistant`. That is structural, not stylistic: everything in them does blocking work (a WebP encode, `os.scandir`, `unlink`, drawing on a decoded frame), so every call must go through `hass.async_add_executor_job`. Keeping the modules HA-free makes an `await`-less call from async code visible on review rather than only as a blocking-call warning at runtime.
 - Frame filenames are wall-clock grid slots, never derived from upstream headers. The card addresses frames densely as `t0 + i * step`, so a frame must sit exactly on the grid. Naming files after a response's `Last-Modified` looks equivalent and silently overwrites one file forever against any camera whose header freezes.
-- The `USER_AGENT` constant goes on every outbound fetch; `tests/test_capture.py` checks it. The capture interval is the user's, so there is no poll floor to protect; what the integration owes the camera is one request per grid slot and no retry storm when it is down.
+- The `USER_AGENT` constant goes on every outbound fetch; `tests/test_capture.py` checks it. The capture interval is the user's, so there is no poll floor to protect; what the integration owes the camera is one request per grid slot and no retry storm when it is down: only above an hour is a failed capture tried again, four times (`CAPTURE_RETRY_DELAYS`).
 - ffmpeg and the recorder are soft dependencies of the export. Both are in `after_dependencies` and neither is imported at module level (the recorder imports sit inside `export.py`'s history step, with the reason beside them), so an install without them still loads and only the export reports the gap.
 - `unique_id` formulas are frozen: changing one wipes every existing install.
 - Diagnostics redact the fields in `TO_REDACT` in `diagnostics.py`: credentials, tokens and request headers; the set only grows. Test payloads are synthetic: never a real camera address or credential, not even in a fixture.
@@ -192,8 +192,10 @@ The card's strings live in `src/localize/languages/{de,en,nl}.json`. `src/locali
 | Module | Owns |
 |---|---|
 | `capture.py` | Fetching one still frame from the camera URL, and the freeze detection that stops a stuck camera from filling the archive with one picture. |
-| `coordinator.py` | The capture grid, scheduling each tick, pruning, teardown. |
+| `coordinator.py` | The capture grid, scheduling each tick, retries, pruning, teardown. |
+| `schedule.py` | Active hours and the start time of long intervals: which ticks save a frame. |
 | `frame_store.py` | The on-disk archive: paths, atomic writes, scanning, pruning and the run-length-encoded index. HA-free. |
+| `disk_guard.py`, `disk_policy.py`, `repairs.py` | The disk-space rule across all cameras: measuring and deleting, the decision itself (HA-free), and the notice to acknowledge. |
 | `encode.py` | WebP encoding of a captured frame. HA-free. |
 | `lights.py` | Switching lights on for the moment of capture and back off after, without stealing a lamp somebody turned on. |
 | `export.py` | Rendering a stretch of the archive to an MP4 through ffmpeg: picking frames, the overlay, cleanup. |
@@ -206,6 +208,7 @@ The card's strings live in `src/localize/languages/{de,en,nl}.json`. `src/locali
 | `src/editor.ts`, `src/editor-fields.ts` | The `ha-form` editor and, as plain data, what it shows. |
 | `src/config.ts` | One table of defaults, shared by the card and its editor. |
 | `src/frames.ts`, `src/dayticks.ts`, `src/sun.ts` | Frame-index maths, fetching archived frames through `views.py` into object URLs, and the marks under the scrubber. |
+| `src/days.ts`, `src/compare.ts`, `src/sizes.ts`, `src/zoom.ts` | The day timeline and one picture per day; the before-and-after comparison; which copy of a frame to ask for; zooming in full screen. |
 | `src/overlay-history.ts`, `src/overlay-groups.ts`, `src/sparkline.ts`, `src/deflicker.ts` | The readings overlay and the brightness smoothing. |
 | `src/export.ts` | Everything about the video export that needs no DOM. |
 | `src/coalesce.ts`, `src/version-banner.ts`, `src/utils.ts` | Latest-wins serialisation for the frame swap; the version banner (the portfolio's shared copy, never edited here); small shared helpers. |
@@ -215,7 +218,7 @@ Change one side of a ported module and change the other in the same commit; the 
 
 ### Adding a card option
 
-Add the key to `WebcamTimelapseCardConfig` in `src/types.ts`, its default to `DEFAULTS` in `src/config.ts`, and a field to `TOP_FIELDS` or one of the `GROUP_FIELDS` in `src/editor-fields.ts`, with an `editor.*` label in both language packs. `config.test.ts` pins the defaults and `editor-fields.test.ts` what the editor shows for the key.
+Add the key to `WebcamTimelapseCardConfig` in `src/types.ts`, its default to `DEFAULTS` in `src/config.ts`, and a field to `TOP_FIELDS` or one of the `GROUP_FIELDS` in `src/editor-fields.ts`, with an `editor.*` label in every language pack. `config.test.ts` pins the defaults and `editor-fields.test.ts` what the editor shows for the key.
 
 ## The overlay font
 

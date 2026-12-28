@@ -90,7 +90,7 @@ Reconfigure can also switch an entry from an image URL to a camera in Home Assis
 
 **Lowering Keep frames for deletes older frames at the next capture.** They can't be recovered.
 
-**A longer capture interval hides older frames.** Frames taken every minute have no place on a five-minute timeline. They stay on disk and expire normally, and switching back shows them again.
+**A longer capture interval or another start time hides older frames.** Frames taken every minute have no place on a five-minute timeline, nor do frames taken at noon on one that captures at six. They stay on disk and expire normally, and switching back shows them again.
 
 ### Active hours
 
@@ -226,7 +226,7 @@ Every option is also in the visual editor.
 | `entities_left` | — | Readings for a second, bottom-left block |
 | `overlay_title_left` | — | Heading above `entities_left` |
 
-**Controls sit under the picture.** The first row picks the day: ‹ and › page to the previous or next day at the same clock time, the date opens a calendar, and next to it are the speed, **Live** (back to the newest frame, filled while you are on it) and the export button. The second row plays, steps one frame and scrubs through that day, with the clock time on the right. Play runs the day in a loop. Tap the picture to see it full screen.
+**Controls sit under the picture.** The first row picks the day: ‹ and › page to the previous or next day at the same clock time, the date opens a calendar, and next to it are the speed, repeat, one picture per day, **Compare two dates**, **Live** (back to the newest frame, filled while you are on it) and the export button. The second row plays, steps one frame and scrubs through that day, with the clock time on the right. Play runs the day in a loop. Tap the picture to see it full screen.
 
 **Full screen** shows the frame as large as the screen allows, with the same play, step and scrub row under it. Pinch, scroll or double-tap to zoom in, drag to look around, and double-tap again to zoom back out. On a keyboard, + and − zoom, 0 resets, Space plays and pauses, and the arrow keys step. The × in the corner or Escape closes it, and so does a tap on the picture while it isn't zoomed.
 
@@ -234,7 +234,7 @@ Every option is also in the visual editor.
 
 **Compare two dates** puts two pictures on one, with a divider to drag between them: before on the left, after on the right. It starts with the oldest day at the same time of day. The date in each corner is a button: the filled one is the side the timeline moves, so pick a side, then scrub, step or choose a date. While you compare, a tap moves the divider and the readings are hidden.
 
-**With `day_timeline: false`** the controls sit over the picture instead — play, step one frame, cycle the speed, jump back to now — and the bar below scrubs the whole archive. Arrow keys, Home, End and Page Up/Down work too. The scrubber is a real slider, so your keyboard and screen reader treat it as one.
+**With `day_timeline: false`** the same buttons sit over the picture, and the bar below scrubs the whole archive. Arrow keys, Home, End and Page Up/Down work too. The scrubber is a real slider, so your keyboard and screen reader treat it as one.
 
 **Above 16× the card skips frames.** A browser decodes about thirty images a second, so faster speeds cover more ground per frame instead of painting every one. The motion stays smooth and the steps get bigger.
 
@@ -387,7 +387,7 @@ Three things differ from the card on purpose:
 
 Captures run on the **wall clock**, not on a timer from when Home Assistant started. At a ten-minute interval, frames land at :00, :10, :20 and so on. That fixed grid lets the card address frames by position and jump straight to any moment.
 
-For a year-long timelapse, set **Capture every** to **Every 24 hours** and choose a **Capture start time (UTC)** under **Active hours**. Set **Keep frames for** to 365 days, or to 0 for no age limit. Intervals longer than one hour repeat from the chosen UTC time, so the local time of a capture can shift when daylight saving time changes. If you use active hours, make sure the capture falls within the window throughout the year.
+For a year-long timelapse, set **Capture every** to **Every 24 hours** and choose a **Capture start time (UTC)** under **Active hours**. Set **Keep frames for** to 365 days, or to 0 for no age limit. Intervals longer than one hour repeat from the chosen UTC time, so the local time of a capture can shift when daylight saving time changes. If you use active hours, leave room for that hour. The form refuses active hours that no capture ever falls into, but not a window that is missed for half the year.
 
 The picture is fetched 5 to 29 seconds past the minute, so a camera that publishes on the minute has finished writing. Each camera gets its own second in that range and keeps it. The second differs between installations, so people watching the same public webcam don't all fetch it at once.
 
@@ -441,7 +441,7 @@ actions:
 ## Troubleshooting
 
 **The card says no frames are archived.**
-The first frame arrives at the next capture time, not immediately. At a ten-minute interval that can take up to ten minutes.
+The first frame arrives at the next capture time, not immediately. At a ten-minute interval that can take up to ten minutes, at 24 hours up to a day. The `capture_now` action saves one right away.
 
 **The card shows nothing after an update.**
 Hard-refresh your browser (⌘⇧R or Ctrl⇧R). If a banner offers a reload button, use it: it clears the cached copy first.
