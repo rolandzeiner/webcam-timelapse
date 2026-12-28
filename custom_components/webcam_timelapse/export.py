@@ -1028,15 +1028,19 @@ class VideoExporter:
             self._notify()
             raise ExportError("export_failed", error=str(err)) from err
 
-        # The video just took some of it.
-        await self.async_check_folder()
+        # Before the folder check: a cancel that arrives during it is too late,
+        # and must not leave a finished export "running".
         self._status = ExportStatus(
             state=STATE_DONE,
             done=result["frames"],
             total=result["frames"],
             result=result,
         )
-        self._notify()
+        try:
+            # The video just took some of the space there.
+            await self.async_check_folder()
+        finally:
+            self._notify()
         return result
 
     async def _async_render(self, options: ExportOptions) -> dict[str, Any]:

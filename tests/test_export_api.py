@@ -508,6 +508,28 @@ async def test_ws_cancel(
     assert not folder.exists() or list(folder.iterdir()) == []
 
 
+async def test_a_cancel_after_the_last_frame_leaves_a_finished_export(
+    hass: HomeAssistant, entry_with_frames: Any
+) -> None:
+    """The video is there; only the look at the folder was still going on."""
+    exporter = async_get_exporter(hass, entry_with_frames)
+    checking = asyncio.Event()
+
+    async def check() -> None:
+        checking.set()
+        await asyncio.Event().wait()
+
+    with patch.object(exporter, "async_check_folder", check):
+        task = exporter.async_start(ExportOptions())
+        async with asyncio.timeout(10):
+            await checking.wait()
+        assert exporter.async_cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    assert exporter.status.state == "done"
+
+
 @pytest.mark.parametrize(
     "command", [WS_TYPE_EXPORT_START, WS_TYPE_EXPORT_SUBSCRIBE, WS_TYPE_EXPORT_CANCEL]
 )
