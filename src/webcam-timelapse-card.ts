@@ -689,7 +689,7 @@ export class WebcamTimelapseCard extends LitElement {
    */
   private async refreshLuma(): Promise<void> {
     const strength = this.config?.deflicker ?? DEFAULTS.deflicker;
-    const radius = radiusForStrength(strength);
+    const radius = radiusForStrength(strength, this.index.step);
     if (!this.hass?.callWS || radius === 0 || !this.config) {
       this.gains = new Float32Array(0);
       return;

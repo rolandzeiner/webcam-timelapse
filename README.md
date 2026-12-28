@@ -339,7 +339,7 @@ Passing cloud makes one frame brighter than the next, and at playback speed that
 
 Each frame's brightness is measured once when it's captured. The card then scales each frame toward a rolling average of the frames around it. Slow changes survive, so dusk still looks like dusk. Only jumps faster than the window are pulled back.
 
-Stored frames are never changed. The correction happens at playback, so `deflicker: 0` shows the originals exactly. Turn it up if playback still strobes, down if evening transitions look flattened.
+Stored frames are never changed. The correction happens at playback, so `deflicker: 0` shows the originals exactly. Turn it up if playback still strobes, down if evening transitions look flattened. At intervals of 2 to 12 hours it does nothing, because there the brightness follows the time of day.
 
 ### Exporting a video
 

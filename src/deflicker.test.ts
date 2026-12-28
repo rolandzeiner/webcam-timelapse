@@ -107,14 +107,24 @@ describe("deflickerGains", () => {
 });
 
 describe("radiusForStrength", () => {
-  it("0 means genuinely off", () => {
-    expect(radiusForStrength(0)).toBe(0);
-  });
-
-  it("scales with strength and clamps to the valid range", () => {
-    expect(radiusForStrength(50)).toBeGreaterThan(radiusForStrength(10));
-    expect(radiusForStrength(100)).toBeGreaterThanOrEqual(radiusForStrength(50));
-    expect(radiusForStrength(-20)).toBe(0);
-    expect(radiusForStrength(999)).toBe(radiusForStrength(100));
+  // The same cases as in tests/test_deflicker.py.
+  it.each([
+    [0, 10, 0],
+    [-5, 10, 0],
+    [1, 10, 1],
+    [50, 10, 6],
+    [100, 10, 12],
+    [500, 10, 12],
+    [37.5, 10, 5],
+    // Two hours to each side at most.
+    [50, 30, 4],
+    [50, 60, 2],
+    // Hours apart, brightness is the time of day.
+    [50, 120, 0],
+    [100, 720, 0],
+    // Every day at the same time.
+    [50, 1440, 6],
+  ])("strength %d at %d minutes smooths over %d frames", (strength, minutes, radius) => {
+    expect(radiusForStrength(strength, minutes * 60)).toBe(radius);
   });
 });

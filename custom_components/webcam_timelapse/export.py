@@ -432,7 +432,7 @@ def _plan(
         )
 
     gains: dict[int, float] = {}
-    radius = radius_for_strength(options.deflicker)
+    radius = radius_for_strength(options.deflicker, step)
     if radius:
         # Computed over the whole archive grid, not just the selection, so
         # the first and last frames of an export get the same correction
