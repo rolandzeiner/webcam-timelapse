@@ -43,12 +43,14 @@
               "active_hours": "Alleen opnemen tijdens actieve uren",
               "active_sun": "Zonsopgang tot zonsondergang",
               "active_start": "Van",
+              "capture_start": "Starttijd van de opnames (UTC)",
               "active_end": "Tot"
             },
             "data_description": {
               "active_hours": "Laat dit uitgeschakeld om dag en nacht op te nemen. Schakel dit in als de camera 's nachts geen bruikbaar beeld geeft. Zo bespaar je schijfruimte.",
               "active_sun": "Neemt op tussen zonsopgang en zonsondergang op je thuislocatie. De tijden verschuiven met de seizoenen. Van en Tot gelden dan niet.",
               "active_start": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. De periode mag over middernacht lopen, bijvoorbeeld van 22:00 tot 06:00.",
+              "capture_start": "Geldt voor intervallen langer dan een uur. Bij een interval van 24 uur wordt elke dag op deze UTC-tijd een opname gemaakt.",
               "active_end": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. Vanaf deze tijd worden er tot de volgende begintijd geen beelden opgeslagen."
             }
           },
@@ -100,12 +102,14 @@
               "active_hours": "Alleen opnemen tijdens actieve uren",
               "active_sun": "Zonsopgang tot zonsondergang",
               "active_start": "Van",
+              "capture_start": "Starttijd van de opnames (UTC)",
               "active_end": "Tot"
             },
             "data_description": {
               "active_hours": "Laat dit uitgeschakeld om dag en nacht op te nemen. Schakel dit in als de camera 's nachts geen bruikbaar beeld geeft. Zo bespaar je schijfruimte.",
               "active_sun": "Neemt op tussen zonsopgang en zonsondergang op je thuislocatie. De tijden verschuiven met de seizoenen. Van en Tot gelden dan niet.",
               "active_start": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. De periode mag over middernacht lopen, bijvoorbeeld van 22:00 tot 06:00.",
+              "capture_start": "Geldt voor intervallen langer dan een uur. Bij een interval van 24 uur wordt elke dag op deze UTC-tijd een opname gemaakt.",
               "active_end": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. Vanaf deze tijd worden er tot de volgende begintijd geen beelden opgeslagen."
             }
           },
@@ -191,12 +195,14 @@
               "active_hours": "Alleen opnemen tijdens actieve uren",
               "active_sun": "Zonsopgang tot zonsondergang",
               "active_start": "Van",
+              "capture_start": "Starttijd van de opnames (UTC)",
               "active_end": "Tot"
             },
             "data_description": {
               "active_hours": "Laat dit uitgeschakeld om dag en nacht op te nemen. Schakel dit in als de camera 's nachts geen bruikbaar beeld geeft. Zo bespaar je schijfruimte.",
               "active_sun": "Neemt op tussen zonsopgang en zonsondergang op je thuislocatie. De tijden verschuiven met de seizoenen. Van en Tot gelden dan niet.",
               "active_start": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. De periode mag over middernacht lopen, bijvoorbeeld van 22:00 tot 06:00.",
+              "capture_start": "Geldt voor intervallen langer dan een uur. Bij een interval van 24 uur wordt elke dag op deze UTC-tijd een opname gemaakt.",
               "active_end": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. Vanaf deze tijd worden er tot de volgende begintijd geen beelden opgeslagen."
             }
           },
@@ -268,7 +274,12 @@
         "15": "Elke 15 minuten",
         "20": "Elke 20 minuten",
         "30": "Elke 30 minuten",
-        "60": "Elk uur"
+        "60": "Elk uur",
+        "120": "Elke 2 uur",
+        "240": "Elke 4 uur",
+        "360": "Elke 6 uur",
+        "720": "Elke 12 uur",
+        "1440": "Elke 24 uur"
       }
     },
     "max_width": {
@@ -446,7 +457,7 @@
       "message": "Webcam {entry_id} is momenteel niet geladen. Probeer het opnieuw zodra de webcam is gestart."
     },
     "slot_occupied": {
-      "message": "Er is al een beeld voor dit tijdstip. Wacht op de volgende opnametijd."
+      "message": "Er is al een beeld voor dit tijdstip. Dat beeld is ongewijzigd gebleven. Wacht op de volgende opnametijd."
     },
     "not_an_image": {
       "message": "De camera gaf {content_type} terug in plaats van een afbeelding."
@@ -510,7 +521,7 @@
       "description": "De opslagmap {path} staat in www, dat Home Assistant zonder inloggen beschikbaar stelt via /local/. Iedereen die Home Assistant kan bereiken, kan deze beelden openen. De bestandsnamen zijn eenvoudig te raden. Kies in de camera-instellingen een map buiten www en verplaats of verwijder daarna de beelden die nog in {path} staan."
     },
     "low_disk_stopped": {
-      "title": "Webcamopnames gepauzeerd wegens gebrek aan schijfruimte",
+      "title": "Webcamopnames gestopt wegens gebrek aan schijfruimte",
       "description": "Geen enkele camera slaat nieuwe beelden op. Er is minder vrije schijfruimte dan de regel toestaat, of de archieven hebben hun maximale grootte bereikt. Maak ruimte vrij of pas de regel aan onder Schijfruimte in de instellingen van een camera. De opnames worden automatisch hervat."
     },
     "low_disk_pruned": {

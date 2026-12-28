@@ -171,9 +171,9 @@ npx vp test run --coverage --coverage.provider=v8 --coverage.reporter=text \
 
 ## Translations
 
-Adding or changing a user-visible string means touching four files together: `strings.json`, `translations/en.json`, `translations/de.json`, and `icons.json` for a new entity. hassfest checks the keys in CI, and the German copy uses **du**, never **Sie**.
+Adding or changing a user-visible string means touching five files together: `strings.json`, `translations/en.json`, `translations/de.json`, `translations/nl.json`, and `icons.json` for a new entity. hassfest checks the keys in CI, and the German copy uses **du**, never **Sie**.
 
-The card's strings live in `src/localize/languages/{de,en}.json`. `src/localize/localize.ts` default-imports each pack (`import de from "./languages/de.json"`; a namespace import exposes each key as a named export, and a key that is a reserved word such as `export` then goes missing without an error), resolves the language from the card config first, then Home Assistant's, then English, and falls back to English for a missing key. `src/localize/localize.test.ts` compares the packs' keys. A new language is a pack beside `en.json` with the same keys, imported and added to the `languages` record the same way.
+The card's strings live in `src/localize/languages/{de,en,nl}.json`. `src/localize/localize.ts` default-imports each pack (`import de from "./languages/de.json"`; a namespace import exposes each key as a named export, and a key that is a reserved word such as `export` then goes missing without an error), resolves the language from the card config first, then Home Assistant's, then English, and falls back to English for a missing key. `src/localize/localize.test.ts` compares the packs' keys. A new language is a pack beside `en.json` with the same keys, imported and added to the `languages` record the same way.
 
 ## Home Assistant conventions
 

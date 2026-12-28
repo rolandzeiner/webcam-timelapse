@@ -43,7 +43,7 @@
               "active_hours": "Nur zu aktiven Zeiten aufnehmen",
               "active_sun": "Sonnenaufgang bis Sonnenuntergang",
               "active_start": "Von",
-              "capture_start": "Aufnahmezeit (UTC)",
+              "capture_start": "Startzeit der Aufnahme (UTC)",
               "active_end": "Bis"
             },
             "data_description": {
@@ -102,7 +102,7 @@
               "active_hours": "Nur zu aktiven Zeiten aufnehmen",
               "active_sun": "Sonnenaufgang bis Sonnenuntergang",
               "active_start": "Von",
-              "capture_start": "Aufnahmezeit (UTC)",
+              "capture_start": "Startzeit der Aufnahme (UTC)",
               "active_end": "Bis"
             },
             "data_description": {
@@ -195,7 +195,7 @@
               "active_hours": "Nur zu aktiven Zeiten aufnehmen",
               "active_sun": "Sonnenaufgang bis Sonnenuntergang",
               "active_start": "Von",
-              "capture_start": "Aufnahmezeit (UTC)",
+              "capture_start": "Startzeit der Aufnahme (UTC)",
               "active_end": "Bis"
             },
             "data_description": {
