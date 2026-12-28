@@ -3,16 +3,18 @@
     "step": {
       "user": {
         "title": "Webcam hinzufügen",
-        "description": "Gib eine URL an, die ein einzelnes Standbild liefert. Home Assistant ruft es regelmäßig ab und bewahrt die Bilder auf, damit du später durch sie zurückscrollen kannst.",
+        "description": "Gib die Adresse eines einzelnen Standbilds an oder wähle eine Kamera, die es in Home Assistant schon gibt. In regelmäßigen Abständen wird ein Bild gespeichert, damit du später durch sie zurückscrollen kannst.",
         "data": {
           "name": "Name",
           "url": "Bild-URL",
+          "source_camera": "Kamera in Home Assistant",
           "capture_interval": "Aufnahme alle",
           "retention_days": "Bilder aufbewahren für",
           "max_size_gb": "Maximale Archivgröße"
         },
         "data_description": {
-          "url": "Der direkte Link zum Bild selbst, nicht zur Seite, auf der es eingebettet ist. Endet meist auf .jpg oder .png.",
+          "url": "Der direkte Link zum Bild selbst, nicht zur Seite, auf der es eingebettet ist. Endet meist auf .jpg oder .png. Leer lassen, wenn du unten eine Kamera wählst.",
+          "source_camera": "Statt einer Bild-URL: eine beliebige Kamera aus einer anderen Integration. Lass die URL dann leer.",
           "capture_interval": "Wie oft ein Bild gespeichert wird. Kürzere Abstände brauchen mehr Speicher und belasten den Server der Kamera stärker.",
           "retention_days": "Ältere Bilder werden automatisch gelöscht. 0 behält sie, bis die maximale Archivgröße oder die Speicherplatz-Regel die ältesten entfernt. Bei 10 Minuten und 1024 px sind das rund 10 MB pro Tag.",
           "max_size_gb": "Die ältesten Bilder werden gelöscht, sobald das Archiv größer ist, auch bevor sie so alt sind wie bei Bilder behalten. 0 bedeutet keine Grenze."
@@ -79,6 +81,7 @@
         "data": {
           "name": "Name",
           "url": "Bild-URL",
+          "source_camera": "Kamera in Home Assistant",
           "capture_interval": "Aufnahme alle",
           "retention_days": "Bilder aufbewahren für",
           "max_size_gb": "Maximale Archivgröße"
@@ -132,6 +135,7 @@
           }
         },
         "data_description": {
+          "source_camera": "Statt einer Bild-URL: eine beliebige Kamera aus einer anderen Integration. Lass die URL dann leer.",
           "max_size_gb": "Die ältesten Bilder werden gelöscht, sobald das Archiv größer ist, auch bevor sie so alt sind wie bei Bilder behalten. 0 bedeutet keine Grenze."
         }
       },
@@ -145,6 +149,8 @@
       }
     },
     "error": {
+      "one_source": "Gib eine Bild-URL ein oder wähle eine Kamera, eines von beiden.",
+      "camera_no_image": "Diese Kamera hat kein Bild geliefert. Prüfe, ob sie eingeschaltet ist und in Home Assistant ein Bild zeigt.",
       "cannot_connect": "Die URL war nicht erreichbar. Prüfe die Adresse und ob Home Assistant die Kamera sehen kann.",
       "invalid_auth": "Die Kamera hat diese Zugangsdaten abgelehnt.",
       "invalid_url": "Das sieht nicht nach einer vollständigen URL aus.",
@@ -159,10 +165,10 @@
       "frames_path_shared": "Eine andere Kamera speichert ihre Bilder schon in diesem Ordner. Gib jeder Kamera einen eigenen Ordner."
     },
     "abort": {
-      "already_configured": "Diese Bild-URL ist bereits eingerichtet.",
+      "already_configured": "Diese Kamera ist bereits eingerichtet.",
       "reauth_successful": "Zugangsdaten aktualisiert.",
       "reconfigure_successful": "Einstellungen aktualisiert.",
-      "unique_id_mismatch": "Diese URL gehört zu einer anderen Kamera als der, die du gerade neu konfigurierst."
+      "unique_id_mismatch": "Das ist eine andere Kamera als die, die du gerade neu konfigurierst. Füge sie als neue hinzu, damit jede ihr eigenes Archiv behält."
     }
   },
   "options": {
@@ -477,6 +483,12 @@
     "connection_error": {
       "message": "Die Kamera war nicht erreichbar: {error_type} ({error})."
     },
+    "source_unavailable": {
+      "message": "Die Kamera {entity_id} ist in Home Assistant gerade nicht verfügbar."
+    },
+    "source_error": {
+      "message": "Die Kamera {entity_id} hat kein Bild geliefert: {error}"
+    },
     "empty_response": {
       "message": "Die Kamera hat eine leere Antwort geliefert."
     },
@@ -514,7 +526,7 @@
   "issues": {
     "camera_offline": {
       "title": "{entry_title} sendet keine neuen Bilder mehr",
-      "description": "Die letzten {ticks} Aufnahmen haben exakt dasselbe Bild geliefert. Meist heißt das, dass die Kamera oder die Software dahinter steht. Bis sie sich erholt, werden keine Bilder gespeichert, im Zeitraffer entsteht also eine Lücke.\n\nPrüfe, ob die Kamera eingeschaltet ist und ob sich ihre Bild-URL noch im Browser öffnen lässt."
+      "description": "Die letzten {ticks} Aufnahmen haben exakt dasselbe Bild geliefert. Meist heißt das, dass die Kamera oder die Software dahinter steht. Bis sie sich erholt, werden keine Bilder gespeichert, im Zeitraffer entsteht also eine Lücke.\n\nPrüfe, ob die Kamera eingeschaltet ist und ob sich ihr Bild noch ändert: Öffne ihre Bild-URL im Browser oder die Kamera selbst in Home Assistant."
     },
     "frames_public": {
       "title": "{entry_title}: Bilder sind öffentlich",

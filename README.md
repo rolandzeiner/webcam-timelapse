@@ -6,11 +6,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![vibe-coded](https://img.shields.io/badge/vibe-coded-ff69b4?logo=musicbrainz&logoColor=white)](https://en.wikipedia.org/wiki/Vibe_coding)
 
-Keep a webcam's history and scroll back through it. Home Assistant fetches one image URL on a schedule, stores every frame, and gives you a card that plays them back as a timelapse. Sensor readings beside the picture show the value **from the moment you scrolled to**.
+Keep a webcam's history and scroll back through it. Home Assistant saves a picture from an image URL or one of your cameras on a schedule, stores every frame, and gives you a card that plays them back as a timelapse. Sensor readings beside the picture show the value **from the moment you scrolled to**.
 
 ## Features
 
-- Captures any still-image URL, from every minute to once a day, and keeps the frames for up to a year or a set size.
+- Captures any still-image URL or any camera that is already in Home Assistant, from every minute to once a day, and keeps the frames for up to a year or a set size.
 - Plays the archive back on a card at up to 64×, a day at a time, on repeat or full screen with zoom.
 - Shows sensor readings and sparklines over the picture, each with the value in effect at that frame.
 - Switches lights on for each capture, or captures only between two clock times, for a scene that is dark at night.
@@ -22,7 +22,7 @@ Keep a webcam's history and scroll back through it. Home Assistant fetches one i
 ## Requirements
 
 - Home Assistant **2025.11.0** or newer.
-- Any address that returns a single still image over `http` or `https`. Nothing assumes a particular camera or kind of sensor.
+- A camera that is already in Home Assistant, or any address that returns a single still image over `http` or `https`. Nothing assumes a particular camera or kind of sensor.
 - For the card, a browser from 2023 or newer: Chrome or Edge 110, Safari 16, or Firefox 115. On an older wall tablet, update its browser or WebView first.
 - For video export, `ffmpeg`, which Home Assistant OS and the Container image include.
 
@@ -51,18 +51,19 @@ On Home Assistant older than 2026.11, use HACS instead: search for **Webcam Time
 
 1. Go to **Settings → Devices & services → Add integration**.
 2. Search for **Webcam Timelapse**.
-3. Enter a name and the image URL. Home Assistant checks the URL before saving, so a wrong one shows up right away.
+3. Enter a name, then either the image URL or, under **Camera in Home Assistant**, one of your cameras. Home Assistant fetches a picture before saving, so a wrong choice shows up right away.
 4. Choose how often to capture and how long to keep frames.
 5. Optional: open **Advanced** to change image size, quality or credentials, **Active hours** to capture only part of the day, or **Lights for capture** to light the scene.
 
 Add as many cameras as you like. Each one is its own entry with its own archive.
 
-**Use the direct link to the image**, not the page it sits on. It usually ends in `.jpg` or `.png`. If you aren't sure, right-click the picture in your browser and copy the image address.
+**For an image URL, use the direct link to the image**, not the page it sits on. It usually ends in `.jpg` or `.png`. If you aren't sure, right-click the picture in your browser and copy the image address.
 
 | Field | Default | What it does |
 |---|---|---|
 | Name | Webcam | Names the device and its entities |
-| Image URL | — | The picture to fetch. `http` and `https` only |
+| Image URL | — | The picture to fetch. `http` and `https` only. Leave it empty if you pick a camera |
+| Camera in Home Assistant | — | Take the pictures from this camera instead. Any camera another integration provides works, including one that only streams video. Renaming it later is fine |
 | Capture every | 10 min | 1, 2, 3, 5, 10, 15, 20 or 30 minutes, or 1, 2, 4, 6, 12 or 24 hours |
 | Keep frames for | 14 days | Older frames are deleted automatically. 0 to 365 days; `0` keeps them until *Maximum archive size* or the disk space rule removes the oldest |
 | Maximum archive size | 0 (no limit) | Once the archive is larger, its oldest frames are deleted, even before they are as old as *Keep frames for* |
@@ -83,7 +84,9 @@ Add as many cameras as you like. Each one is its own entry with its own archive.
 
 ## Options
 
-Select **Configure** on the camera's entry to change any field from the *Setup* table except the connection: **Image URL**, **Verify SSL certificate** and **Username / Password**. To change those, select **Reconfigure** instead; a camera that starts rejecting its credentials also asks for new ones on its own. Neither loses captured frames.
+Select **Configure** on the camera's entry to change any field from the *Setup* table except the connection: **Image URL**, **Camera in Home Assistant**, **Verify SSL certificate** and **Username / Password**. To change those, select **Reconfigure** instead; a camera that starts rejecting its credentials also asks for new ones on its own. Neither loses captured frames.
+
+Reconfigure can also switch an entry from an image URL to a camera in Home Assistant, or back, and it keeps its archive. To record a different camera, add a new entry.
 
 **Lowering Keep frames for deletes older frames at the next capture.** They can't be recovered.
 
@@ -421,7 +424,7 @@ actions:
 ## Known limitations
 
 - **No backfill.** History starts when you add the camera. Most webcams publish only a current-image URL, so there's nothing earlier to fetch.
-- **No video stream.** This fetches still images: no RTSP, HLS or MJPEG source.
+- **No video stream as an address.** An image URL has to return a still image, not RTSP, HLS or MJPEG. Add such a camera to Home Assistant first, with the Generic Camera integration for example, then pick it under **Camera in Home Assistant**.
 - **One image per camera.** Multi-view cameras need one entry per view.
 
 ## Troubleshooting
@@ -439,7 +442,7 @@ You have the address of the page around the picture. Right-click the picture its
 Either Home Assistant wasn't running, or the camera returned the same picture several times. The history of `binary_sensor.<name>_camera_online` tells you which.
 
 **Frames stopped appearing.**
-Check that the camera entity still shows a picture, then look for a repair issue under **Settings → System → Repairs**.
+Check that the camera entity still shows a picture, and the camera behind it if you picked one from Home Assistant. Then look for a repair issue under **Settings → System → Repairs**.
 
 **Older frames vanished from the timeline.**
 You changed the capture interval to a longer one. The frames are still on disk, and switching back shows them again.

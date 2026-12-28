@@ -6,17 +6,24 @@ import logging
 import shutil
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
-from homeassistant.core import CoreState, Event, HomeAssistant
+from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.entity_registry import EventEntityRegistryUpdatedData
+from homeassistant.helpers.event import async_track_entity_registry_updated_event
 
 from .card_registration import JSModuleRegistration
-from .const import CONNECTION_KEYS, DOMAIN, INTEGRATION_VERSION, STORAGE_SUBDIR
+from .const import (
+    CONF_SOURCE_CAMERA,
+    CONNECTION_KEYS,
+    DOMAIN,
+    INTEGRATION_VERSION,
+    STORAGE_SUBDIR,
+)
 from .coordinator import (
     WebcamTimelapseConfigEntry,
     WebcamTimelapseCoordinator,
@@ -137,7 +144,6 @@ async def async_setup_entry(
 
     # Register the device explicitly so the Devices panel shows the camera
     # before any entity has reported state.
-    parsed = urlparse(coordinator.image_url)
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
@@ -145,9 +151,7 @@ async def async_setup_entry(
         manufacturer="Webcam Timelapse",
         model="Still-image camera",
         sw_version=INTEGRATION_VERSION,
-        configuration_url=f"{parsed.scheme}://{parsed.netloc}"
-        if parsed.netloc
-        else None,
+        configuration_url=coordinator.configuration_url,
     )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -158,6 +162,23 @@ async def async_setup_entry(
     # pairing this listener with a reloading config-flow method is
     # deprecated in HA 2026.6 and a hard error in 2026.12.
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+
+    if coordinator.source_camera is not None:
+
+        @callback
+        def _follow_rename(event: Event[EventEntityRegistryUpdatedData]) -> None:
+            """Keep the source when the user renames it; the write reloads."""
+            data = event.data
+            if data["action"] == "update" and "entity_id" in data["changes"]:
+                hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, CONF_SOURCE_CAMERA: data["entity_id"]}
+                )
+
+        entry.async_on_unload(
+            async_track_entity_registry_updated_event(
+                hass, coordinator.source_camera, _follow_rename
+            )
+        )
     return True
 
 

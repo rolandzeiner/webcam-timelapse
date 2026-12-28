@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from urllib.parse import urlparse
-
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -40,14 +38,11 @@ class WebcamTimelapseEntity(CoordinatorEntity[WebcamTimelapseCoordinator]):
         self._attr_unique_id = f"{entry.entry_id}_{self._unique_key}"
         self._attr_translation_key = self._translation_key
 
-        parsed = urlparse(coordinator.image_url)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.title,
             manufacturer="Webcam Timelapse",
             model="Still-image camera",
             sw_version=INTEGRATION_VERSION,
-            configuration_url=(
-                f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else None
-            ),
+            configuration_url=coordinator.configuration_url,
         )

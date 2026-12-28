@@ -33,6 +33,7 @@ from custom_components.webcam_timelapse.const import (
     CONF_MAX_WIDTH,
     CONF_QUALITY,
     CONF_RETENTION_DAYS,
+    CONF_SOURCE_CAMERA,
     DOMAIN,
 )
 from custom_components.webcam_timelapse.coordinator import WebcamTimelapseCoordinator
@@ -106,11 +107,15 @@ def make_entry(
     URL-derived value so duplicate-abort tests behave like production.
     """
     data = {**BASE_ENTRY_DATA, **overrides}
+    if CONF_SOURCE_CAMERA in overrides:
+        # An entry has one source, a camera entity or a URL.
+        del data[CONF_URL]
+    source = str(data.get(CONF_URL) or data[CONF_SOURCE_CAMERA])
     return MockConfigEntry(
         domain=DOMAIN,
         title=str(data[CONF_NAME]),
         data=data,
-        unique_id=unique_id or compute_unique_id(str(data[CONF_URL])),
+        unique_id=unique_id or compute_unique_id(source),
         entry_id=entry_id,
     )
 

@@ -53,12 +53,22 @@ USER_AGENT: Final = (
 # here — a second spelling of "username" is exactly how an options dict
 # and a config flow drift apart.
 #
-# The four that describe how to reach the camera live in `entry.data`
+# The ones that say where the pictures come from live in `entry.data`
 # only: reconfigure and reauth write them, the options flow never does.
 # Readers merge `{**entry.data, **entry.options}`, so a copy of these in
 # options would silently outrank a later reauth. `async_migrate_entry`
 # strips them from entries written before minor version 2.
-CONNECTION_KEYS: Final = (CONF_URL, CONF_VERIFY_SSL, CONF_USERNAME, CONF_PASSWORD)
+#
+# An entry has either CONF_URL or CONF_SOURCE_CAMERA, never both: an image
+# address, or the entity id of a camera another integration provides.
+CONF_SOURCE_CAMERA: Final = "source_camera"
+CONNECTION_KEYS: Final = (
+    CONF_URL,
+    CONF_SOURCE_CAMERA,
+    CONF_VERIFY_SSL,
+    CONF_USERNAME,
+    CONF_PASSWORD,
+)
 CONF_CAPTURE_START: Final = "capture_start"
 CONF_CAPTURE_INTERVAL: Final = "capture_interval"
 CONF_RETENTION_DAYS: Final = "retention_days"

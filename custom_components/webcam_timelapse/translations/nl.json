@@ -3,16 +3,18 @@
     "step": {
       "user": {
         "title": "Webcam toevoegen",
-        "description": "Gebruik een URL die één stilstaand beeld teruggeeft. Home Assistant haalt het beeld op vaste tijden op en bewaart de opnames, zodat je ze later op de tijdlijn kunt terugkijken.",
+        "description": "Geef het adres van één stilstaand beeld op, of kies een camera die al in Home Assistant staat. Op vaste tijden wordt een beeld opgeslagen en bewaard, zodat je ze later op de tijdlijn kunt terugkijken.",
         "data": {
           "name": "Naam",
           "url": "Afbeeldings-URL",
+          "source_camera": "Camera in Home Assistant",
           "capture_interval": "Opname-interval",
           "retention_days": "Beelden bewaren gedurende",
           "max_size_gb": "Maximale archiefgrootte"
         },
         "data_description": {
-          "url": "Gebruik de directe link naar het afbeeldingsbestand. Die eindigt meestal op .jpg of .png.",
+          "url": "Gebruik de directe link naar het afbeeldingsbestand. Die eindigt meestal op .jpg of .png. Laat dit leeg als je hieronder een camera kiest.",
+          "source_camera": "In plaats van een afbeeldings-URL: een camera van een andere integratie. Laat de URL dan leeg.",
           "capture_interval": "Hoe vaak een beeld wordt opgeslagen. Kortere intervallen vragen meer schijfruimte en belasten de server van de camera meer.",
           "retention_days": "Oudere beelden worden automatisch verwijderd. Bij 0 blijven ze bewaard tot de maximale archiefgrootte of de schijfruimteregel de oudste beelden opruimt. Bij 10 minuten en 1024 px gebruikt één dag ongeveer 10 MB.",
           "max_size_gb": "Zodra het archief groter is dan deze limiet, worden de oudste beelden verwijderd, ook als de bewaartermijn nog niet is verstreken. Bij 0 geldt er geen limiet."
@@ -79,6 +81,7 @@
         "data": {
           "name": "Naam",
           "url": "Afbeeldings-URL",
+          "source_camera": "Camera in Home Assistant",
           "capture_interval": "Opname-interval",
           "retention_days": "Beelden bewaren gedurende",
           "max_size_gb": "Maximale archiefgrootte"
@@ -132,6 +135,7 @@
           }
         },
         "data_description": {
+          "source_camera": "In plaats van een afbeeldings-URL: een camera van een andere integratie. Laat de URL dan leeg.",
           "max_size_gb": "Zodra het archief groter is dan deze limiet, worden de oudste beelden verwijderd, ook als de bewaartermijn nog niet is verstreken. Bij 0 geldt er geen limiet."
         }
       },
@@ -145,6 +149,8 @@
       }
     },
     "error": {
+      "one_source": "Vul een afbeeldings-URL in of kies een camera, één van de twee.",
+      "camera_no_image": "Deze camera gaf geen beeld terug. Controleer of de camera aanstaat en in Home Assistant beeld geeft.",
       "cannot_connect": "Deze URL is niet bereikbaar. Controleer het adres en of Home Assistant de camera kan bereiken.",
       "invalid_auth": "De camera heeft deze inloggegevens geweigerd.",
       "invalid_url": "Dit lijkt geen volledige URL te zijn.",
@@ -159,10 +165,10 @@
       "frames_path_shared": "Een andere camera slaat al beelden op in die map. Geef elke camera een eigen map."
     },
     "abort": {
-      "already_configured": "Deze afbeeldings-URL is al ingesteld.",
+      "already_configured": "Deze camera is al ingesteld.",
       "reauth_successful": "Inloggegevens bijgewerkt.",
       "reconfigure_successful": "Instellingen bijgewerkt.",
-      "unique_id_mismatch": "Deze URL hoort bij een andere camera."
+      "unique_id_mismatch": "Dit is een andere camera dan de camera die je opnieuw configureert. Voeg deze apart toe, zodat elke camera een eigen archief houdt."
     }
   },
   "options": {
@@ -477,6 +483,12 @@
     "connection_error": {
       "message": "De camera is niet bereikbaar: {error_type} ({error})."
     },
+    "source_unavailable": {
+      "message": "De camera {entity_id} is op dit moment niet beschikbaar in Home Assistant."
+    },
+    "source_error": {
+      "message": "De camera {entity_id} gaf geen beeld terug: {error}"
+    },
     "empty_response": {
       "message": "De camera gaf een leeg antwoord terug."
     },
@@ -514,7 +526,7 @@
   "issues": {
     "camera_offline": {
       "title": "{entry_title} stuurt geen nieuwe beelden meer",
-      "description": "De laatste {ticks} opnames leverden precies hetzelfde beeld op. Waarschijnlijk is de camera of de bijbehorende software gestopt. Tot de camera weer nieuwe beelden levert, worden er geen opnames opgeslagen. Hierdoor ontstaat er een gat in de timelapse.\n\nControleer of de camera aanstaat en of de afbeeldings-URL nog opent in een browser."
+      "description": "De laatste {ticks} opnames leverden precies hetzelfde beeld op. Waarschijnlijk is de camera of de bijbehorende software gestopt. Tot de camera weer nieuwe beelden levert, worden er geen opnames opgeslagen. Hierdoor ontstaat er een gat in de timelapse.\n\nControleer of de camera aanstaat en of het beeld nog verandert: open de afbeeldings-URL in een browser, of de camera zelf in Home Assistant."
     },
     "frames_public": {
       "title": "{entry_title}: beelden zijn openbaar",

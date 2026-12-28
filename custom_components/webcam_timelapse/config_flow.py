@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 import aiohttp
 import voluptuous as vol
+from homeassistant.components.camera import DOMAIN as CAMERA_DOMAIN
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -26,6 +27,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, callback, split_entity_id
 from homeassistant.data_entry_flow import section
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -42,8 +44,9 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
     TimeSelector,
 )
+from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from .capture import basic_auth_header, request_headers
+from .capture import basic_auth_header, fetch_camera_frame, request_headers
 from .const import (
     ALLOWED_CAPTURE_INTERVALS,
     ALLOWED_MAX_WIDTHS,
@@ -67,6 +70,7 @@ from .const import (
     CONF_MIN_FREE_PERCENT,
     CONF_QUALITY,
     CONF_RETENTION_DAYS,
+    CONF_SOURCE_CAMERA,
     CONF_TOTAL_CAP_GB,
     CONNECTION_KEYS,
     DEFAULT_ACTIVE_END,
@@ -167,6 +171,25 @@ async def async_probe_url(
     return None
 
 
+async def async_probe_camera(hass: HomeAssistant, entity_id: str) -> str | None:
+    """Take one picture from the camera. Returns an error key, or None."""
+    try:
+        await fetch_camera_frame(hass, entity_id)
+    except UpdateFailed as err:
+        _LOGGER.debug("No picture from %s: %s", entity_id, err)
+        return "camera_no_image"
+    return None
+
+
+def own_cameras(hass: HomeAssistant) -> list[str]:
+    """This integration's live views, which can't be a source themselves."""
+    return [
+        entity.entity_id
+        for entity in er.async_get(hass).entities.values()
+        if entity.platform == DOMAIN and entity.domain == CAMERA_DOMAIN
+    ]
+
+
 def validate_url(raw: str) -> str | None:
     """Return an error key if the URL is unusable, else None."""
     parsed = urlparse(raw.strip())
@@ -193,6 +216,19 @@ def compute_unique_id(url: str) -> str:
     return hashlib.sha256(url.encode("utf-8")).hexdigest()[:16]
 
 
+def source_unique_id(hass: HomeAssistant, data: Mapping[str, Any]) -> str:
+    """The entry's unique_id: from the URL, or from the camera entity.
+
+    A camera counts by its registry id, which a rename leaves alone. Only a
+    camera that isn't in the registry falls back to its entity id, and that
+    one can't be renamed in the UI.
+    """
+    if entity_id := data.get(CONF_SOURCE_CAMERA):
+        registered = er.async_get(hass).async_get(entity_id)
+        return compute_unique_id(f"camera:{registered.id if registered else entity_id}")
+    return compute_unique_id(data[CONF_URL])
+
+
 def flatten(user_input: dict[str, Any]) -> dict[str, Any]:
     """Merge the collapsed sections back up to the top level."""
     flat = dict(user_input)
@@ -215,6 +251,7 @@ def submitted(user_input: dict[str, Any]) -> dict[str, Any]:
 
 
 def _build_schema(
+    hass: HomeAssistant,
     defaults: dict[str, Any],
     *,
     include_connection: bool = True,
@@ -223,7 +260,8 @@ def _build_schema(
     """Build the shared config / reconfigure / options schema.
 
     `include_connection=False` is the options form: it leaves out the URL,
-    SSL switch and credentials, which belong to reconfigure and reauth.
+    the camera, the SSL switch and the credentials, which belong to
+    reconfigure and reauth.
     `guard` is the disk-space rule's current settings; when given (the
     options form only), the shared *Disk space* section is added with them
     as defaults.
@@ -235,8 +273,22 @@ def _build_schema(
     }
 
     if include_connection:
-        fields[vol.Required(CONF_URL, default=defaults.get(CONF_URL, ""))] = (
-            TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
+        # Both optional, one of them needed (`_validate`). `suggested_value`,
+        # not `default`, so switching from one to the other can empty a field.
+        fields[
+            vol.Optional(
+                CONF_URL, description={"suggested_value": defaults.get(CONF_URL)}
+            )
+        ] = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
+        fields[
+            vol.Optional(
+                CONF_SOURCE_CAMERA,
+                description={"suggested_value": defaults.get(CONF_SOURCE_CAMERA)},
+            )
+        ] = EntitySelector(
+            EntitySelectorConfig(
+                filter={"domain": CAMERA_DOMAIN}, exclude_entities=own_cameras(hass)
+            )
         )
 
     fields[
@@ -475,7 +527,6 @@ def _build_entry_data(flat: dict[str, Any]) -> dict[str, Any]:
     """Pack validated, flattened input into ConfigEntry.data shape."""
     data: dict[str, Any] = {
         CONF_NAME: flat[CONF_NAME].strip(),
-        CONF_URL: flat[CONF_URL].strip(),
         CONF_CAPTURE_INTERVAL: int(flat[CONF_CAPTURE_INTERVAL]),
         CONF_CAPTURE_START: str(flat.get(CONF_CAPTURE_START) or DEFAULT_CAPTURE_START),
         CONF_RETENTION_DAYS: int(flat[CONF_RETENTION_DAYS]),
@@ -500,7 +551,14 @@ def _build_entry_data(flat: dict[str, Any]) -> dict[str, Any]:
     }
     # Optional strings are omitted entirely when blank rather than stored
     # as "", so `config.get(...)` truthiness checks downstream stay simple.
-    for key in (CONF_FRAMES_PATH, CONF_USERNAME, CONF_PASSWORD):
+    source = (
+        (CONF_SOURCE_CAMERA,)
+        if flat.get(CONF_SOURCE_CAMERA)
+        # Credentials belong to the URL. A camera from Home Assistant has its
+        # own, so an entry switched over doesn't keep a password it never uses.
+        else (CONF_URL, CONF_USERNAME, CONF_PASSWORD)
+    )
+    for key in (*source, CONF_FRAMES_PATH):
         if value := str(flat.get(key, "") or "").strip():
             data[key] = value
     return data
@@ -516,8 +574,12 @@ async def _validate(
     """
     errors: dict[str, str] = {}
 
-    url = str(flat.get(CONF_URL, "")).strip()
-    if error := validate_url(url):
+    url = str(flat.get(CONF_URL) or "").strip()
+    camera = str(flat.get(CONF_SOURCE_CAMERA) or "")
+    if bool(url) == bool(camera):
+        errors["base"] = "one_source"
+        return {}, errors
+    if url and (error := validate_url(url)):
         errors[CONF_URL] = error
         return {}, errors
 
@@ -565,13 +627,16 @@ async def _validate(
                 errors["base"] = "frames_path_shared"
                 return {}, errors
 
-    probe_error = await async_probe_url(
-        hass,
-        url,
-        username=flat.get(CONF_USERNAME) or None,
-        password=flat.get(CONF_PASSWORD) or None,
-        verify_ssl=bool(flat.get(CONF_VERIFY_SSL, True)),
-    )
+    if camera:
+        probe_error = await async_probe_camera(hass, camera)
+    else:
+        probe_error = await async_probe_url(
+            hass,
+            url,
+            username=flat.get(CONF_USERNAME) or None,
+            password=flat.get(CONF_PASSWORD) or None,
+            verify_ssl=bool(flat.get(CONF_VERIFY_SSL, True)),
+        )
     if probe_error:
         errors["base"] = probe_error
         return {}, errors
@@ -620,7 +685,7 @@ class WebcamTimelapseConfigFlow(ConfigFlow, domain=DOMAIN):
             defaults = submitted(user_input)
             data, errors = await _validate(self.hass, defaults)
             if not errors:
-                await self.async_set_unique_id(compute_unique_id(data[CONF_URL]))
+                await self.async_set_unique_id(source_unique_id(self.hass, data))
                 # reload_on_update=False — the entry.add_update_listener in
                 # __init__.py is the SOLE reload owner. Pairing a reloading
                 # config-flow method with that listener is deprecated in HA
@@ -630,7 +695,7 @@ class WebcamTimelapseConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=_build_schema(defaults),
+            data_schema=_build_schema(self.hass, defaults),
             errors=errors,
         )
 
@@ -646,8 +711,15 @@ class WebcamTimelapseConfigFlow(ConfigFlow, domain=DOMAIN):
             defaults = submitted(user_input)
             data, errors = await _validate(self.hass, defaults, entry.entry_id)
             if not errors:
-                await self.async_set_unique_id(compute_unique_id(data[CONF_URL]))
-                self._abort_if_unique_id_mismatch()
+                unique_id = source_unique_id(self.hass, data)
+                await self.async_set_unique_id(unique_id)
+                if (CONF_SOURCE_CAMERA in data) != (CONF_SOURCE_CAMERA in entry.data):
+                    # From a URL to a camera entity or back. The two can't be
+                    # compared, so the user's word that it is the same camera
+                    # counts, and the archive stays with it.
+                    self._abort_if_unique_id_configured(reload_on_update=False)
+                else:
+                    self._abort_if_unique_id_mismatch()
                 # async_update_and_abort, NOT async_update_reload_and_abort:
                 # __init__.py's update listener already reloads on this
                 # data change. One reload owner only.
@@ -656,12 +728,16 @@ class WebcamTimelapseConfigFlow(ConfigFlow, domain=DOMAIN):
                 # was submitted is the whole truth. Leaving options in place
                 # would let an earlier options save outrank this write.
                 return self.async_update_and_abort(
-                    entry, data=data, options={}, title=data[CONF_NAME]
+                    entry,
+                    unique_id=unique_id,
+                    data=data,
+                    options={},
+                    title=data[CONF_NAME],
                 )
 
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=_build_schema(defaults),
+            data_schema=_build_schema(self.hass, defaults),
             errors=errors,
         )
 
@@ -730,7 +806,7 @@ class WebcamTimelapseOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """Adjust cadence, retention, encoding and lighting for a camera.
 
-        The URL, SSL switch and credentials are not on this form and are
+        The source, SSL switch and credentials are not on this form and are
         never written to `entry.options`: readers merge options over data,
         so a copy here would shadow the next reauth or reconfigure.
         """
@@ -763,6 +839,7 @@ class WebcamTimelapseOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id="init",
             data_schema=_build_schema(
+                self.hass,
                 defaults,
                 include_connection=False,
                 guard=guard.settings if guard is not None else None,

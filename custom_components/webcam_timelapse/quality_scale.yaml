@@ -63,12 +63,16 @@ rules:
     status: done
   test-before-configure:
     status: done
-    comment: async_probe_url performs a trial GET and checks the Content-Type.
+    comment: >-
+      async_probe_url performs a trial GET and checks the Content-Type;
+      async_probe_camera takes one picture from the chosen camera entity.
   test-before-setup:
     status: done
   unique-config-entry:
     status: done
-    comment: unique_id is sha256(image_url)[:16], so the same camera cannot be added twice.
+    comment: >-
+      unique_id is sha256(image_url)[:16], or the camera entity's registry id
+      hashed the same way, so the same camera cannot be added twice.
 
   # Silver
   action-exceptions:

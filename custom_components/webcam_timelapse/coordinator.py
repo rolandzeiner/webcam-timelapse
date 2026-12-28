@@ -11,6 +11,7 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
@@ -31,7 +32,14 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from . import frame_store
-from .capture import CacheValidators, FetchOutcome, basic_auth_header, fetch_frame
+from .capture import (
+    CacheValidators,
+    FetchOutcome,
+    FetchResult,
+    basic_auth_header,
+    fetch_camera_frame,
+    fetch_frame,
+)
 from .const import (
     CAMERA_STALE_TICKS,
     CAPTURE_SECOND_MAX,
@@ -46,6 +54,7 @@ from .const import (
     CONF_MAX_WIDTH,
     CONF_QUALITY,
     CONF_RETENTION_DAYS,
+    CONF_SOURCE_CAMERA,
     DEFAULT_CAPTURE_INTERVAL,
     DEFAULT_CAPTURE_START,
     DEFAULT_LIGHT_SETTLE,
@@ -123,7 +132,10 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._entry = entry
         self._session = async_get_clientsession(hass)
 
-        self.image_url: str = config[CONF_URL]
+        #: One of the two is set: the address the frames are fetched from,
+        #: or the camera entity they are taken from.
+        self.image_url: str | None = config.get(CONF_URL)
+        self.source_camera: str | None = config.get(CONF_SOURCE_CAMERA)
         self.camera_name: str = config.get(CONF_NAME, entry.title)
         self.interval_minutes: int = config.get(
             CONF_CAPTURE_INTERVAL, DEFAULT_CAPTURE_INTERVAL
@@ -374,6 +386,33 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return removed
 
     @property
+    def configuration_url(self) -> str | None:
+        """The camera's own web page for the device entry, if it has an address."""
+        parsed = urlparse(self.image_url or "")
+        return f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else None
+
+    async def _async_fetch(
+        self,
+        validators: CacheValidators | None = None,
+        previous_digest: str | None = None,
+    ) -> FetchResult:
+        """One frame from this entry's source, whichever kind it is."""
+        if self.source_camera is not None:
+            return await fetch_camera_frame(
+                self.hass, self.source_camera, previous_digest=previous_digest
+            )
+        assert self.image_url is not None
+        return await fetch_frame(
+            self._session,
+            self.image_url,
+            validators=validators,
+            previous_digest=previous_digest,
+            extra_headers=self._extra_headers,
+            auth_header=self._auth_header,
+            verify_ssl=self.verify_ssl,
+        )
+
+    @property
     def live_frame(self) -> bytes | None:
         """Most recent image bytes, for the camera entity."""
         return self.last_frame
@@ -388,13 +427,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         make the camera-offline signal depend on how many dashboards
         happen to be open.
         """
-        result = await fetch_frame(
-            self._session,
-            self.image_url,
-            extra_headers=self._extra_headers,
-            auth_header=self._auth_header,
-            verify_ssl=self.verify_ssl,
-        )
+        result = await self._async_fetch()
         if result.raw is None:
             return
 
@@ -443,14 +476,9 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # switches a light: at a 30-second refresh that would be a
             # strobe.
             async with self.capture_lights.lit():
-                result = await fetch_frame(
-                    self._session,
-                    self.image_url,
-                    validators=None if force else self._validators,
-                    previous_digest=None if force else self._last_digest,
-                    extra_headers=self._extra_headers,
-                    auth_header=self._auth_header,
-                    verify_ssl=self.verify_ssl,
+                result = await self._async_fetch(
+                    None if force else self._validators,
+                    None if force else self._last_digest,
                 )
             self._validators = result.validators
 
