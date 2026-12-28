@@ -96,9 +96,9 @@ def request_headers(
 def basic_auth_header(username: str, password: str) -> str:
     """The Authorization header for HTTP basic authentication.
 
-    Written out, because neither of aiohttp's own ways works on every
-    supported Home Assistant: `encode_basic_auth` is missing on the older
-    ones, and the `BasicAuth` class is deprecated and leaves with aiohttp 4.
+    Written out, because aiohttp's `encode_basic_auth` is missing on the older
+    supported versions of Home Assistant, and its `BasicAuth` class is
+    deprecated and leaves with aiohttp 4.
     """
     credentials = f"{username}:{password}".encode()
     return f"Basic {base64.b64encode(credentials).decode('ascii')}"

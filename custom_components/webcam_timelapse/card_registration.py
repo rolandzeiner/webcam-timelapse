@@ -112,9 +112,9 @@ class JSModuleRegistration:
     async def async_register(self) -> None:
         """Register frontend resources."""
         # `http` is a soft dependency via manifest `after_dependencies`, so
-        # it may not be loaded in the pytest env (pytest-homeassistant-custom-
-        # component does not bootstrap `http` automatically). Skip instead of
-        # crashing when absent — production installs always have it loaded.
+        # it may not be loaded in the pytest env (the test package does not
+        # bootstrap `http`). Skip instead of crashing when absent — production
+        # installs always have it loaded.
         if getattr(self.hass, "http", None) is None:
             _LOGGER.debug("http component not available; skipping card registration")
             return

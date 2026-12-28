@@ -19,7 +19,10 @@
 
 const HOUR = 3600;
 
-/** How far the smoothing window reaches to each side, in seconds. */
+/**
+ * The furthest the smoothing window reaches to each side, in seconds. Frames a
+ * day apart have no such limit.
+ */
 const MAX_REACH = 2 * HOUR;
 
 /** Luminance per grid position; null where none was recorded. */

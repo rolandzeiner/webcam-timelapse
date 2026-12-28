@@ -101,8 +101,9 @@ def make_entry(
     """A config entry with the canonical data, plus any overrides.
 
     `unique_id` has to be passed at construction: HA forbids assigning it
-    afterwards (`use async_update_entry instead`). It defaults to the real
-    URL-derived value so duplicate-abort tests behave like production.
+    afterwards (`use async_update_entry instead`). For a URL it defaults to the
+    real value, so duplicate-abort tests behave like production. For a camera
+    entity the default is only a stand-in: such a test passes its own.
     """
     data = {**BASE_ENTRY_DATA, **overrides}
     if CONF_SOURCE_CAMERA in overrides:

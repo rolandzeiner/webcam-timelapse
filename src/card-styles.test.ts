@@ -394,11 +394,7 @@ describe("narrow layout", () => {
     expect(narrowRule(".spark-wrap")).not.toMatch(/display:\s*none/);
   });
 
-  it("switches before the readout can reach the control pill", () => {
-    // Above the breakpoint both sit on the bottom edge: the pill centred
-    // at ~212px, the readout right-aligned at ~230px. They meet just past
-    // 600px, so the switch has to happen above that — this is the number
-    // that keeps the two from overlapping at any width.
+  it("moves a single readout to the top from 620 px down", () => {
     expect(SINGLE_BREAKPOINT).toBeGreaterThanOrEqual(620);
   });
 
@@ -472,10 +468,9 @@ describe("narrowest layout", () => {
 describe("two readout blocks", () => {
   it("leaves a single block's layout entirely alone", () => {
     // THE rule this feature is built around: one configured block must
-    // render exactly where it always did. The guarantee is mechanical
-    // rather than visual — the wrapper generates no box, and every rule
-    // that could move a block is scoped to .pair, which only exists when
-    // there are two. If a declaration here ever escapes that scope, a
+    // render exactly where it always did. The wrapper generates no box, and
+    // inside the pair query every rule is scoped to .pair, which only exists
+    // when there are two. If a declaration there ever escapes that scope, a
     // single-block card starts moving and this catches it.
     expect(declarationsFor(".readouts")).toMatch(/display:\s*contents/);
 

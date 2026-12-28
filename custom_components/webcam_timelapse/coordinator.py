@@ -115,7 +115,8 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Owns the capture schedule and the archive's derived state.
 
     Deliberately has **no** ``update_interval``. Captures are driven by
-    ``async_track_time_change`` on the wall-clock grid instead, because a
+    ``async_track_time_change`` (above an hour,
+    ``async_track_utc_time_change``) on a fixed grid instead, because a
     drifting interval would put frames at arbitrary timestamps and destroy
     the "slot = deterministic timestamp" invariant that the on-disk layout
     and the card's index both depend on. The tick sets a flag and asks for

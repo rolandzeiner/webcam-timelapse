@@ -10,8 +10,9 @@ the auth middleware turns away a request without a valid token before
 
 ``?w=<width>`` asks for a smaller copy, snapped up to one of
 ``FRAME_SIZES``: a phone showing a 4K camera would otherwise decode a 4K
-frame for every frame of playback. The copy is made once, on the first
-request, and kept next to the archive (``sizes/<width>/``), where pruning
+frame for every frame of playback. The copy is made once, the smallest with
+the capture and the others on the first request, and kept next to the
+archive (``sizes/<width>/``), where pruning
 deletes it together with its frame. A width at or above the frame's own,
 or above the largest size, or a frame less than twice the copy's width
 (``worth_copying``), serves the frame as stored.

@@ -176,8 +176,8 @@ function clockMoment(slot: number, seconds: number, timeZone: string): number {
 }
 
 /**
- * How far from the wanted time of day a frame may be, in seconds. The same
- * number as DAILY_TOLERANCE_SECONDS in the integration's const.py, so an
+ * How far from the wanted time of day a frame may be, in seconds (or the
+ * capture interval, if that is longer). The same number as DAILY_TOLERANCE_SECONDS in the integration's const.py, so an
  * exported video holds the pictures the card shows.
  */
 const DAILY_TOLERANCE_SECONDS = 2 * 3600;

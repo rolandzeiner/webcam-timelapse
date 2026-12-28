@@ -159,8 +159,8 @@ async def async_setup_entry(
     # changes AND the data writes from reconfigure/reauth. The config flow
     # therefore uses async_update_and_abort (not the *_reload_* variant)
     # plus _abort_if_unique_id_configured(reload_on_update=False), because
-    # pairing this listener with a reloading config-flow method is
-    # deprecated in HA 2026.6 and a hard error in 2026.12.
+    # pairing this listener with a reloading config-flow method reloads
+    # twice, and Home Assistant logs it as a misuse.
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
 
     if coordinator.source_camera is not None:

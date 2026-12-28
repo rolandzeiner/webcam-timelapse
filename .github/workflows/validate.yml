@@ -80,7 +80,7 @@ jobs:
           # in `requirements_test.txt` pins. Bump it when HA core moves to
           # 3.15: this is the "runtime" axis.
           #
-          # Do NOT bump `pyproject.toml ruff target-version` with them.
+          # Do NOT bump `pyproject.toml ruff target-version` with it.
           # That is the "floor" axis: it tracks the OLDEST Python the
           # `hacs.json` HA floor supports, and is deliberately lower than
           # this pin. See the `compile-floor-python` job above.

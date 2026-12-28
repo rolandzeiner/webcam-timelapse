@@ -28,7 +28,8 @@ _FLOOR: Final = 8
 
 _TRIM_FRACTION: Final = 0.15
 
-#: How far the smoothing window reaches to each side, in seconds.
+#: The furthest the smoothing window reaches to each side, in seconds. Frames a
+#: day apart have no such limit.
 _MAX_REACH: Final = 2 * 3600
 _HOUR: Final = 3600
 

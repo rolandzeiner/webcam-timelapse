@@ -9,10 +9,11 @@ rules:
   appropriate-polling:
     status: done
     comment: >-
-      Captures run on a wall-clock grid via async_track_time_change rather than
-      a coordinator update_interval, so frame timestamps are deterministic. The
-      interval is user-selected from divisors of 60 minutes; the default of 10
-      is deliberately conservative because the polled URL belongs to a third
+      Captures run on a fixed grid via async_track_time_change (above an hour,
+      async_track_utc_time_change) rather than a coordinator update_interval,
+      so frame timestamps are deterministic. The interval is user-selected from
+      divisors of an hour or of a day; the default of 10 minutes is
+      deliberately conservative because the polled URL belongs to a third
       party.
   brands:
     status: done
@@ -121,8 +122,8 @@ rules:
     status: done
     comment: >-
       One device per entry, registered explicitly in __init__.py so it appears
-      before any entity reports state. configuration_url points at the camera's
-      own origin rather than this repo.
+      before any entity reports state. For an image URL, configuration_url
+      points at the camera's own origin rather than this repo.
   diagnostics:
     status: done
     comment: >-
@@ -146,12 +147,14 @@ rules:
   docs-known-limitations:
     status: done
     comment: >-
-      README "Known limitations" states the no-backfill property, unauthenticated
-      frame serving, absence of a stream, and the coarser-interval behaviour.
+      README "Known limitations" states the no-backfill property, that a stream
+      address is not accepted, and that a camera with several views needs an
+      entry per view.
   docs-supported-devices:
     status: done
     comment: >-
-      Any camera publishing a still image over http(s). Stated in README
+      Any camera publishing a still image over http(s), and any camera entity
+      in Home Assistant. Stated in README
       "Requirements" and the "Setup" note about using the direct image link.
   docs-supported-functions:
     status: done
@@ -196,8 +199,8 @@ rules:
     comment: >-
       camera_offline is raised once when consecutive captures come back
       identical and cleared on recovery; the raised flag is seeded from the
-      issue registry so a reload cannot orphan it. It is the only repair
-      issue — the condition is genuinely user-actionable.
+      issue registry so a reload cannot orphan it. disk_guard.py raises the
+      low-disk issues the same way. All of them are user-actionable.
   stale-devices:
     status: exempt
     comment: See dynamic-devices.

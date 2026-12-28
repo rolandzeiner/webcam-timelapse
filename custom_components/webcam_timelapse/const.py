@@ -26,7 +26,7 @@ INTEGRATION_VERSION: Final = json.loads(
 
 # Must stay byte-identical to CARD_VERSION in src/const.ts. Aliasing to
 # INTEGRATION_VERSION collapses the drift surface from three places to
-# two; tests/test_card_version.py enforces the remaining pair.
+# two; tests/test_versions.py enforces the remaining pair.
 CARD_VERSION: Final = INTEGRATION_VERSION
 
 # User-Agent sent on every outbound HTTP request. HA convention is
@@ -54,7 +54,8 @@ USER_AGENT: Final = (
 # and a config flow drift apart.
 #
 # The ones that say where the pictures come from live in `entry.data`
-# only: reconfigure and reauth write them, the options flow never does.
+# only: reconfigure, reauth and a rename of the source camera write them,
+# the options flow never does.
 # Readers merge `{**entry.data, **entry.options}`, so a copy of these in
 # options would silently outrank a later reauth. `async_migrate_entry`
 # strips them from entries written before minor version 2.
@@ -194,7 +195,8 @@ ALLOWED_MAX_WIDTHS: Final[tuple[int, ...]] = (0, 640, 800, 1024, 1280, 1600, 192
 # Widths the frame view can downscale to (``?w=``), smallest first. A card
 # asks for the one that fits the picture on screen, so a phone does not
 # decode a 4K frame for every frame of playback. Few on purpose: every
-# width is another copy of the archive on disk, made on first request.
+# width is another copy of the archive on disk. The smallest is made with the
+# capture, the others on first request.
 FRAME_SIZES: Final[tuple[int, ...]] = (640, 1280, 1920)
 
 # 0 = no age limit: frames stay until the size cap or the low-disk rule
@@ -300,7 +302,8 @@ DEFAULT_EXPORT_CROP_POSITION: Final = 50
 DEFAULT_EXPORT_EVERY: Final = 1
 MAX_EXPORT_EVERY: Final = 60
 
-# One picture per day: how far from the wanted time of day a frame may be.
+# One picture per day: how far from the wanted time of day a frame may be (or
+# the capture interval, if that is longer).
 # Further away the light is another one, and the day is left out instead. The
 # card uses the same number (DAILY_TOLERANCE_SECONDS in src/days.ts), so the
 # video holds the pictures the card shows.

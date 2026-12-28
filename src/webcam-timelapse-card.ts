@@ -135,14 +135,6 @@ import { formatExtent, formatSpan, prefersReducedMotion, safeImageUri } from "./
 import { NO_ZOOM, panBy, TAP_ZOOM, transformOf, wheelFactor, zoomAt, type ZoomView } from "./zoom";
 import { versionBanner } from "./version-banner";
 
-/**
- * Playback multipliers.
- *
- * Goes well past 8x because the useful range depends on the capture
- * interval, which the user controls. At a ten-minute cadence a fortnight
- * is ~2000 frames and 8x is plenty; at one minute it is ~20,000, and 8x
- * would take twenty minutes to play through.
- */
 const DEFAULT_SPEED = DEFAULTS.speed;
 
 /**
@@ -349,9 +341,9 @@ export class WebcamTimelapseCard extends LitElement {
     ...EXPORT_SIZE_DEFAULTS,
   };
   /**
-   * The frame's own pixel size, read off the picture on screen. The card
-   * is never told it, and it is what the crop, the video's size and the
-   * file-size estimate are worked out from. Null until a frame has shown.
+   * The frame's own pixel size, read off the picture on screen. The crop,
+   * the video's size and the file-size estimate are worked out from it. Null
+   * until a frame has shown.
    */
   @state() private frameSize: readonly [number, number] | null = null;
   /** A drag in progress on a range handle or on the crop window. */
@@ -809,8 +801,7 @@ export class WebcamTimelapseCard extends LitElement {
       if (advance) {
         // Stride, not one: above the decode ceiling the only way to play
         // faster is to skip frames rather than paint them sooner.
-        // Inside the window the scrubber covers: the chosen day on the
-        // day timeline, the archive otherwise. With `loop` the window
+        // Inside the window the scrubber covers (see `window`). With `loop` the window
         // starts again at its first frame; without, playback settles on
         // its last.
         const next = nextInWindow(
@@ -907,8 +898,8 @@ export class WebcamTimelapseCard extends LitElement {
 
   private togglePlay = (): void => {
     // Pressing play on the last frame of the window (the newest frame, or
-    // the end of a day on the day timeline) replays the window from its
-    // first frame: the whole archive, or that one day. Sitting at the live
+    // the end of a day when the scrubber covers one) replays the window from
+    // its first frame. Sitting at the live
     // edge is the default resting position, so "play" there almost always
     // means "show me what happened", and there is nothing forward to
     // advance into.
@@ -2152,8 +2143,8 @@ export class WebcamTimelapseCard extends LitElement {
 
   /**
    * The stretch of the grid the scrubber covers and playback stays in:
-   * the day the playhead is on with the day timeline, the whole archive
-   * without. Derived from the playhead rather than stored, so every way
+   * the day the playhead is on when that is one day (`oneDay`), the whole
+   * archive otherwise. Derived from the playhead rather than stored, so every way
    * of moving it — scrub, step, "now", the index following the live edge
    * — takes the day along without a second piece of state to keep in step.
    */
@@ -2746,7 +2737,7 @@ export class WebcamTimelapseCard extends LitElement {
    * The side that holds still, over the frame the timeline moves, and the
    * divider between them. A slider for the keyboard and screen readers, a
    * drag anywhere on the picture for the pointer: a phone moves a native
-   * slider only by its thumb, which here would be a line one pixel wide.
+   * slider only by its thumb, which here would be a thin line.
    */
   private renderComparison(): TemplateResult | typeof nothing {
     const comparison = this.comparison;
@@ -2841,8 +2832,8 @@ export class WebcamTimelapseCard extends LitElement {
    * The wrapper is inert until there are two blocks — `display: contents`
    * means it generates no box at all, so a single block still positions
    * itself against the stage exactly as it did before there was a second
-   * one. `pair` is what switches the wrapper on, and nothing in the
-   * stylesheet touches a block's box without going through that class.
+   * one. `pair` is what switches the wrapper on. `over-pill` lifts the
+   * blocks above the control pill where the pill lies on the picture.
    */
   private renderReadouts(slot: number): TemplateResult | typeof nothing {
     const groups = overlayGroups(this.config);
@@ -3066,20 +3057,6 @@ export class WebcamTimelapseCard extends LitElement {
   }
 
   /**
-   * Transport first, then the controls that are not transport.
-   *
-   * Play sits between previous and next because that is where every media
-   * player has put it for forty years — VLC, QuickTime, Spotify, phone
-   * lock screens, car head units. Reaching for the middle button is
-   * muscle memory, and a card that breaks it makes people look.
-   *
-   * Speed and jump-to-now are deliberately outside that group and behind
-   * a divider: one changes how playback runs and the other jumps
-   * somewhere, so neither belongs in a row the eye reads as a single
-   * transport unit. Speed is nearer because it modifies playback; the
-   * jump is terminal.
-   */
-  /**
    * Open Home Assistant's more-info dialog for an entity.
    *
    * `composed` is what carries the event out of this card's shadow root;
@@ -3183,6 +3160,18 @@ export class WebcamTimelapseCard extends LitElement {
       </ha-icon-button>`;
   }
 
+  /**
+   * Transport first, then the controls that are not transport.
+   *
+   * Play sits between previous and next because that is where every media
+   * player has put it for forty years — VLC, QuickTime, Spotify, phone
+   * lock screens, car head units. Reaching for the middle button is
+   * muscle memory, and a card that breaks it makes people look.
+   *
+   * The others are behind a divider, those that change how playback runs
+   * first, because none of them belongs in a row the eye reads as a single
+   * transport unit.
+   */
   private renderControls(): TemplateResult {
     return html`
       <div class="controls">
@@ -3220,8 +3209,9 @@ export class WebcamTimelapseCard extends LitElement {
    * The day timeline's first row: the day, and the buttons that are not
    * transport.
    *
-   * ‹ date › on the left, then speed, repeat, back to now, and export: the same
-   * controls the picture's pill carries on the archive timeline, moved
+   * ‹ date › on the left (and the time, with one picture per day), then
+   * speed, repeat, one picture per day, compare, back to now, and export: the
+   * same controls the picture's pill carries on the archive timeline, moved
    * off the picture so nothing covers it and next to the date they act
    * on. `min` and `max` keep the date picker inside the archive, and
    * dayForDate moves a date without frames forward to one with.
@@ -3343,8 +3333,8 @@ export class WebcamTimelapseCard extends LitElement {
   }
 
   /**
-   * The day timeline's second row: ‹ ▶ › and the scrubber over the day,
-   * with the clock time of the frame on the right.
+   * The day timeline's second row: ‹ ▶ › and the scrubber, with the clock
+   * time of the frame on the right.
    */
   private renderTimeRow(slot: number | null, rulerWidth = this.rulerWidth): TemplateResult {
     return html`
@@ -3374,7 +3364,7 @@ export class WebcamTimelapseCard extends LitElement {
   private renderTimeline(slot: number | null, rulerWidth = this.rulerWidth): TemplateResult {
     // The stretch this scrubber covers, and the index rebased onto it, so
     // the ruler, the nights and the gap runs draw the day by being handed
-    // the day. On the archive timeline both are simply the archive.
+    // the day. When it covers the archive, both are simply the archive.
     const { from, to } = this.window;
     const dayMode = this.oneDay;
     const view = dayMode ? windowIndex(this.index, from, to) : this.index;
@@ -3524,20 +3514,12 @@ export class WebcamTimelapseCard extends LitElement {
   }
 
   /**
-   * Export, under the timeline.
-   *
-   * The range is set with the playhead rather than with date pickers:
-   * scrub to the frame the video should open on, mark it, scrub to the
-   * one it should close on, mark that. The picture is the thing being
-   * chosen, so the picture is what the choice is made against — a typed
-   * timestamp would have the user reading the clock in the corner and
-   * copying it into a field.
-   */
-  /**
    * The export panel, under the timeline while it is open.
    *
    * Opened from the player bar rather than from a row of its own, so a
-   * closed panel adds no height to the card.
+   * closed panel adds no height to the card. The range is set with the
+   * playhead rather than with date pickers: the picture is the thing being
+   * chosen, so the picture is what the choice is made against.
    */
   private renderExport(): TemplateResult {
     return html`<div class="export">${this.renderExportPanel()}</div>`;
@@ -3953,9 +3935,8 @@ export class WebcamTimelapseCard extends LitElement {
   /**
    * A size as a share of the video's width.
    *
-   * A share rather than a pixel count, because the card does not know
-   * the size of the frames and the share is how an overlay is judged
-   * anyway: "the readings cover a third of the picture".
+   * A share rather than a pixel count, because that is how an overlay is
+   * judged: "the readings cover a third of the picture".
    */
   private renderExportSize(
     bounds: { min: number; max: number; step: number },

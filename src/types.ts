@@ -184,7 +184,7 @@ export interface WebcamTimelapseCardConfig extends LovelaceCardConfig {
    * Offer the video export under the timeline.
    *
    * On by default. A wall tablet that only ever shows the camera can
-   * turn it off and get the row back.
+   * turn it off and lose the button.
    */
   show_export?: boolean;
   /** Offer the before and after comparison. On by default, like the export. */

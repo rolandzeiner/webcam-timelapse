@@ -206,7 +206,8 @@ def validate_url(raw: str) -> str | None:
 def compute_unique_id(url: str) -> str:
     """Stable unique_id. NEVER CHANGE after v0.1.0 — installs are keyed by it.
 
-    Keyed on the image URL rather than the name (renameable) or the
+    Keyed on the source (the image URL or the camera entity, passed as
+    ``url``) rather than the name (renameable) or the
     entry_id (not stable across a remove/re-add), so configuring the same
     camera twice aborts instead of silently interleaving two archives.
 
