@@ -443,8 +443,20 @@ async def test_ws_unsubscribing_stops_the_events(
 
 
 async def test_ws_start_while_running_is_refused_with_a_code_the_card_knows(
-    hass: HomeAssistant, hass_ws_client, entry_with_frames: Any
+    hass: HomeAssistant, hass_ws_client, entry_with_frames: Any, tmp_path: Path
 ) -> None:
+    # Held open until the refusal is in: six frames are encoded faster than
+    # a busy CI runner opens the websocket.
+    release = tmp_path / "release"
+    install_ffmpeg(
+        hass,
+        tmp_path,
+        "import pathlib, time\n"
+        "data = sys.stdin.buffer.read()\n"
+        f"while not pathlib.Path({str(release)!r}).exists():\n"
+        "    time.sleep(0.01)\n"
+        "open(sys.argv[-1], 'wb').write(b'bytes=%d' % len(data))",
+    )
     exporter = async_get_exporter(hass, entry_with_frames)
     running = exporter.async_start(ExportOptions())
     client = await hass_ws_client(hass)
@@ -456,6 +468,7 @@ async def test_ws_start_while_running_is_refused_with_a_code_the_card_knows(
 
     assert not response["success"]
     assert response["error"]["code"] == "export_running"
+    release.touch()
     await running
 
 
