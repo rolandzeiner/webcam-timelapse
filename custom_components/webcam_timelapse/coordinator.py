@@ -12,7 +12,6 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_NAME,
@@ -32,7 +31,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from . import frame_store
-from .capture import CacheValidators, FetchOutcome, fetch_frame
+from .capture import CacheValidators, FetchOutcome, basic_auth_header, fetch_frame
 from .const import (
     CAMERA_STALE_TICKS,
     CAPTURE_SECOND_MAX,
@@ -143,7 +142,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         username = config.get(CONF_USERNAME)
         password = config.get(CONF_PASSWORD)
         self._auth_header: str | None = (
-            aiohttp.encode_basic_auth(username, password or "") if username else None
+            basic_auth_header(username, password or "") if username else None
         )
 
         self.frames_dir: Path = entry_frames_dir(hass, entry.entry_id, config)

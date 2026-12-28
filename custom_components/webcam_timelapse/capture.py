@@ -12,6 +12,7 @@ entry.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 from dataclasses import dataclass, field
 from enum import Enum
@@ -89,6 +90,17 @@ def request_headers(
     return headers
 
 
+def basic_auth_header(username: str, password: str) -> str:
+    """The Authorization header for HTTP basic authentication.
+
+    Written out, because neither of aiohttp's own ways works on every
+    supported Home Assistant: `encode_basic_auth` is missing on the older
+    ones, and the `BasicAuth` class is deprecated and leaves with aiohttp 4.
+    """
+    credentials = f"{username}:{password}".encode()
+    return f"Basic {base64.b64encode(credentials).decode('ascii')}"
+
+
 def body_digest(raw: bytes) -> str:
     """Short content hash used to spot a frozen camera.
 
@@ -121,10 +133,6 @@ async def fetch_frame(
     headers = request_headers(USER_AGENT, extra_headers)
     headers.update(validators.to_request_headers())
     if auth_header:
-        # Built with aiohttp.encode_basic_auth rather than passing a
-        # BasicAuth object: that class is deprecated and disappears in
-        # aiohttp 4.0, and inheriting that kind of rot is precisely how the
-        # prior art broke on four separate HA releases.
         headers["Authorization"] = auth_header
 
     timeout = aiohttp.ClientTimeout(total=FETCH_TIMEOUT_SECONDS)

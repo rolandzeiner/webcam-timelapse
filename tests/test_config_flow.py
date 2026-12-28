@@ -861,4 +861,4 @@ async def test_probe_sends_basic_auth_as_a_header(hass: HomeAssistant) -> None:
         await async_probe_url(hass, URL, username="bob", password="hunter2")
 
     sent = session.get.call_args.kwargs["headers"]
-    assert sent["Authorization"] == aiohttp.encode_basic_auth("bob", "hunter2")
+    assert sent["Authorization"] == "Basic Ym9iOmh1bnRlcjI="

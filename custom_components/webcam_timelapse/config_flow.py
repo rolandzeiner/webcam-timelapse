@@ -43,7 +43,7 @@ from homeassistant.helpers.selector import (
     TimeSelector,
 )
 
-from .capture import request_headers
+from .capture import basic_auth_header, request_headers
 from .const import (
     ALLOWED_CAPTURE_INTERVALS,
     ALLOWED_MAX_WIDTHS,
@@ -143,7 +143,7 @@ async def async_probe_url(
     session = async_get_clientsession(hass)
     headers = request_headers(USER_AGENT)
     if username:
-        headers["Authorization"] = aiohttp.encode_basic_auth(username, password or "")
+        headers["Authorization"] = basic_auth_header(username, password or "")
     timeout = aiohttp.ClientTimeout(total=FETCH_TIMEOUT_SECONDS)
 
     try:
