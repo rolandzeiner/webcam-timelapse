@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import de from "./languages/de.json";
 import en from "./languages/en.json";
+import nl from "./languages/nl.json";
 import { localize } from "./localize";
 
 /** Every leaf key of a dictionary, as the dot-path localize() takes. */
@@ -23,6 +24,8 @@ describe("localize", () => {
     // HA hands over 'de-AT'; the dictionaries are keyed by 'de'.
     expect(localize("controls.play", "de-AT")).toBe("Abspielen");
     expect(localize("controls.play", "DE_at")).toBe("Abspielen");
+    expect(localize("controls.play", "nl-NL")).toBe("Afspelen");
+    expect(localize("controls.play", "nl-BE")).toBe("Afspelen");
   });
 
   it("falls back to English for a language it does not ship", () => {
@@ -59,6 +62,7 @@ describe("dictionaries", () => {
     for (const [lang, dictionary] of [
       ["en", en],
       ["de", de],
+      ["nl", nl],
     ] as const) {
       for (const key of keysOf(dictionary)) {
         expect(localize(key, lang), `${lang}: ${key}`).not.toBe(key);
@@ -68,7 +72,8 @@ describe("dictionaries", () => {
 
   it("carry the same keys in every language", () => {
     // A key missing from one dictionary falls back to English without a
-    // trace, so a German user sees one English label and nothing fails.
+    // trace, so the interface can silently show an English label.
     expect(keysOf(de).toSorted()).toEqual(keysOf(en).toSorted());
+    expect(keysOf(nl).toSorted()).toEqual(keysOf(en).toSorted());
   });
 });
