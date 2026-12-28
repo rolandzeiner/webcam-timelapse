@@ -25,6 +25,7 @@ import {
   WS_EXPORT_CANCEL,
   WS_EXPORT_START,
   WS_EXPORT_SUBSCRIBE,
+  HISTORY_REFRESH_SECONDS,
   MAX_INDEX_POLL_SECONDS,
   WS_INDEX,
   WS_LUMA,
@@ -298,6 +299,9 @@ export class WebcamTimelapseCard extends LitElement {
   @state() private indexError: string | undefined;
   @state() private frameError: string | undefined;
   @state() private history = new Map<string, HistoryPoint[]>();
+  /** What `history` was last fetched for, and when. */
+  private historyKey = "";
+  private historyAt = 0;
   /**
    * Readings blocks the viewer has folded away, by side.
    *
@@ -506,6 +510,11 @@ export class WebcamTimelapseCard extends LitElement {
     // so three quarters of every prefetch was dropped the moment it was
     // created, its decode thrown away.
     this.setDaily(this.config.one_per_day);
+    // The editor changes a card that is already showing an archive.
+    if (this.index !== EMPTY_INDEX) {
+      if (this.config.camera_entity === camera) void this.refreshHistory();
+      else void this.refreshIndex();
+    }
   }
 
   static getConfigElement(): LovelaceCardEditor {
@@ -600,7 +609,6 @@ export class WebcamTimelapseCard extends LitElement {
   protected override willUpdate(changed: PropertyValues): void {
     if (changed.has("hass") && this.hass && this.index === EMPTY_INDEX) {
       void this.refreshIndex();
-      void this.refreshHistory();
     }
   }
 
@@ -659,6 +667,8 @@ export class WebcamTimelapseCard extends LitElement {
       // jumping backwards.
       if (!this.startAutoplayIfRequested()) void this.swapInFrame();
       void this.refreshLuma();
+      // After the index, which says how far back the readings have to reach.
+      void this.refreshHistory();
       this.indexError = undefined;
     } catch (error) {
       // Distinguish "archive is empty" from "could not ask". Reporting a
@@ -703,6 +713,10 @@ export class WebcamTimelapseCard extends LitElement {
     this.requestUpdate();
   }
 
+  /**
+   * Fetch the readings of the whole archive, at most every ten minutes
+   * unless the rows or the archive's length changed.
+   */
   private async refreshHistory(): Promise<void> {
     const entities = overlayEntities(this.config);
     if (!this.hass || entities.length === 0) return;
@@ -730,16 +744,18 @@ export class WebcamTimelapseCard extends LitElement {
           ? 14
           : Math.ceil((Date.now() / 1000 - this.index.t0) / 86_400);
 
-    this.history = await fetchOverlayHistory(
-      this.hass,
-      entities.map((row) => row.entity),
-      {
-        // Cover the whole archive so scrubbing to the oldest frame still
-        // resolves a reading; +1 day of slack for the retention boundary.
-        days: spanDays + 1 + Math.ceil(graphHours / 48),
-        timeAttributes,
-      },
-    );
+    const ids = entities.map((row) => row.entity);
+    // Cover the whole archive so scrubbing to the oldest frame still
+    // resolves a reading; +1 day of slack for the retention boundary.
+    const days = spanDays + 1 + Math.ceil(graphHours / 48);
+
+    const key = JSON.stringify([ids, days, timeAttributes]);
+    const now = Date.now();
+    if (key === this.historyKey && now - this.historyAt < HISTORY_REFRESH_SECONDS * 1000) return;
+    this.historyKey = key;
+    this.historyAt = now;
+
+    this.history = await fetchOverlayHistory(this.hass, ids, { days, timeAttributes });
   }
 
   private scheduleIndexRefresh(): void {
