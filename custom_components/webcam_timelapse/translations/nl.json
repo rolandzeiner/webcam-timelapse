@@ -1,0 +1,528 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Webcam toevoegen",
+        "description": "Gebruik een URL die één stilstaand beeld teruggeeft. Home Assistant haalt het beeld op vaste tijden op en bewaart de opnames, zodat je ze later op de tijdlijn kunt terugkijken.",
+        "data": {
+          "name": "Naam",
+          "url": "Afbeeldings-URL",
+          "capture_interval": "Opname-interval",
+          "retention_days": "Beelden bewaren gedurende",
+          "max_size_gb": "Maximale archiefgrootte"
+        },
+        "data_description": {
+          "url": "Gebruik de directe link naar het afbeeldingsbestand. Die eindigt meestal op .jpg of .png.",
+          "capture_interval": "Hoe vaak een beeld wordt opgeslagen. Kortere intervallen vragen meer schijfruimte en belasten de server van de camera meer.",
+          "retention_days": "Oudere beelden worden automatisch verwijderd. Bij 0 blijven ze bewaard tot de maximale archiefgrootte of de schijfruimteregel de oudste beelden opruimt. Bij 10 minuten en 1024 px gebruikt één dag ongeveer 10 MB.",
+          "max_size_gb": "Zodra het archief groter is dan deze limiet, worden de oudste beelden verwijderd, ook als de bewaartermijn nog niet is verstreken. Bij 0 geldt er geen limiet."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Geavanceerd",
+            "data": {
+              "max_width": "Breedte aanpassen naar",
+              "quality": "Beeldkwaliteit",
+              "live_refresh": "Interval voor livebeeld",
+              "frames_path": "Opslagmap",
+              "verify_ssl": "SSL-certificaat verifiëren",
+              "username": "Gebruikersnaam",
+              "password": "Wachtwoord"
+            },
+            "data_description": {
+              "max_width": "Beelden worden verkleind tot deze breedte. Smallere beelden behouden hun formaat.",
+              "quality": "Een hogere kwaliteit bewaart meer details en gebruikt meer schijfruimte.",
+              "live_refresh": "Hoe vaak de camera-entiteit een nieuw beeld ophaalt. Kies 0 om steeds de laatst opgeslagen opname te tonen.",
+              "frames_path": "Laat dit veld leeg om beelden op te slaan in de configuratiemap van Home Assistant, waar ze niet worden meegenomen in back-ups. Geef anders elke camera een eigen lege map buiten www. Home Assistant stelt www beschikbaar zonder inloggen.",
+              "username": "Alleen nodig als de camera HTTP-basisauthenticatie gebruikt."
+            }
+          },
+          "schedule": {
+            "name": "Actieve uren",
+            "data": {
+              "active_hours": "Alleen opnemen tijdens actieve uren",
+              "active_sun": "Zonsopgang tot zonsondergang",
+              "active_start": "Van",
+              "active_end": "Tot"
+            },
+            "data_description": {
+              "active_hours": "Laat dit uitgeschakeld om dag en nacht op te nemen. Schakel dit in als de camera 's nachts geen bruikbaar beeld geeft. Zo bespaar je schijfruimte.",
+              "active_sun": "Neemt op tussen zonsopgang en zonsondergang op je thuislocatie. De tijden verschuiven met de seizoenen. Van en Tot gelden dan niet.",
+              "active_start": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. De periode mag over middernacht lopen, bijvoorbeeld van 22:00 tot 06:00.",
+              "active_end": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. Vanaf deze tijd worden er tot de volgende begintijd geen beelden opgeslagen."
+            }
+          },
+          "lighting": {
+            "name": "Verlichting bij opname",
+            "data": {
+              "capture_lights": "Lampen om in te schakelen",
+              "light_settle": "Wachttijd vóór opname",
+              "lights_mode": "Wanneer inschakelen",
+              "lights_window_start": "Begin van de periode",
+              "lights_window_end": "Einde van de periode"
+            },
+            "data_description": {
+              "capture_lights": "De lampen gaan vlak vóór elke opname aan en direct erna weer uit. Lampen die al aanstaan blijven aan.",
+              "light_settle": "Geeft de camera tijd om aan het licht te wennen. Verhoog de wachttijd als de opnames te donker zijn.",
+              "lights_mode": "De nacht loopt van zonsondergang tot zonsopgang op je thuislocatie en verschuift met de seizoenen. Voor een vaste periode gelden de tijden hieronder.",
+              "lights_window_start": "Geldt alleen bij ‘Alleen binnen een vaste periode’. De periode mag over middernacht lopen, bijvoorbeeld van 20:00 tot 06:00.",
+              "lights_window_end": "Vanaf deze tijd worden de lampen niet meer ingeschakeld voor opnames."
+            }
+          }
+        }
+      },
+      "reconfigure": {
+        "title": "Webcam opnieuw configureren",
+        "description": "Pas de instellingen aan met behoud van de eerder opgeslagen beelden.",
+        "data": {
+          "name": "Naam",
+          "url": "Afbeeldings-URL",
+          "capture_interval": "Opname-interval",
+          "retention_days": "Beelden bewaren gedurende",
+          "max_size_gb": "Maximale archiefgrootte"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Geavanceerd",
+            "data": {
+              "max_width": "Breedte aanpassen naar",
+              "quality": "Beeldkwaliteit",
+              "live_refresh": "Interval voor livebeeld",
+              "frames_path": "Opslagmap",
+              "verify_ssl": "SSL-certificaat verifiëren",
+              "username": "Gebruikersnaam",
+              "password": "Wachtwoord"
+            }
+          },
+          "schedule": {
+            "name": "Actieve uren",
+            "data": {
+              "active_hours": "Alleen opnemen tijdens actieve uren",
+              "active_sun": "Zonsopgang tot zonsondergang",
+              "active_start": "Van",
+              "active_end": "Tot"
+            },
+            "data_description": {
+              "active_hours": "Laat dit uitgeschakeld om dag en nacht op te nemen. Schakel dit in als de camera 's nachts geen bruikbaar beeld geeft. Zo bespaar je schijfruimte.",
+              "active_sun": "Neemt op tussen zonsopgang en zonsondergang op je thuislocatie. De tijden verschuiven met de seizoenen. Van en Tot gelden dan niet.",
+              "active_start": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. De periode mag over middernacht lopen, bijvoorbeeld van 22:00 tot 06:00.",
+              "active_end": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. Vanaf deze tijd worden er tot de volgende begintijd geen beelden opgeslagen."
+            }
+          },
+          "lighting": {
+            "name": "Verlichting bij opname",
+            "data": {
+              "capture_lights": "Lampen om in te schakelen",
+              "light_settle": "Wachttijd vóór opname",
+              "lights_mode": "Wanneer inschakelen",
+              "lights_window_start": "Begin van de periode",
+              "lights_window_end": "Einde van de periode"
+            },
+            "data_description": {
+              "capture_lights": "De lampen gaan vlak vóór elke opname aan en direct erna weer uit. Lampen die al aanstaan blijven aan.",
+              "light_settle": "Geeft de camera tijd om aan het licht te wennen. Verhoog de wachttijd als de opnames te donker zijn.",
+              "lights_mode": "De nacht loopt van zonsondergang tot zonsopgang op je thuislocatie en verschuift met de seizoenen. Voor een vaste periode gelden de tijden hieronder.",
+              "lights_window_start": "Geldt alleen bij ‘Alleen binnen een vaste periode’. De periode mag over middernacht lopen, bijvoorbeeld van 20:00 tot 06:00.",
+              "lights_window_end": "Vanaf deze tijd worden de lampen niet meer ingeschakeld voor opnames."
+            }
+          }
+        },
+        "data_description": {
+          "max_size_gb": "Zodra het archief groter is dan deze limiet, worden de oudste beelden verwijderd, ook als de bewaartermijn nog niet is verstreken. Bij 0 geldt er geen limiet."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Inloggegevens voor de camera vereist",
+        "description": "{url} heeft het laatste verzoek geweigerd. Voer de inloggegevens in die voortaan moeten worden gebruikt.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Deze URL is niet bereikbaar. Controleer het adres en of Home Assistant de camera kan bereiken.",
+      "invalid_auth": "De camera heeft deze inloggegevens geweigerd.",
+      "invalid_url": "Dit lijkt geen volledige URL te zijn.",
+      "invalid_scheme": "Alleen adressen die beginnen met http:// of https:// worden ondersteund.",
+      "invalid_interval": "Kies een opname-interval uit de lijst.",
+      "not_an_image": "Deze URL verwijst naar een pagina. Gebruik de directe link naar het afbeeldingsbestand.",
+      "timeout": "De camera heeft niet op tijd gereageerd.",
+      "invalid_light": "Voor opnameverlichting kun je alleen lampen en schakelaars gebruiken.",
+      "invalid_light_window": "Kies verschillende begin- en eindtijden voor de periode.",
+      "invalid_active_window": "De begin- en eindtijd van de actieve uren zijn gelijk.",
+      "frames_path_public": "Die map staat in www, dat Home Assistant zonder inloggen beschikbaar stelt via /local/. Kies een map buiten www.",
+      "frames_path_shared": "Een andere camera slaat al beelden op in die map. Geef elke camera een eigen map."
+    },
+    "abort": {
+      "already_configured": "Deze afbeeldings-URL is al ingesteld.",
+      "reauth_successful": "Inloggegevens bijgewerkt.",
+      "reconfigure_successful": "Instellingen bijgewerkt.",
+      "unique_id_mismatch": "Deze URL hoort bij een andere camera."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Webcaminstellingen",
+        "data": {
+          "name": "Naam",
+          "capture_interval": "Opname-interval",
+          "retention_days": "Beelden bewaren gedurende",
+          "max_size_gb": "Maximale archiefgrootte"
+        },
+        "data_description": {
+          "retention_days": "Als je de bewaartermijn verkort, worden oudere beelden bij de volgende opname definitief verwijderd. Bij 0 geldt er geen bewaartermijn.",
+          "max_size_gb": "Zodra het archief groter is dan deze limiet, worden de oudste beelden verwijderd, ook als de bewaartermijn nog niet is verstreken. Bij 0 geldt er geen limiet."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Geavanceerd",
+            "data": {
+              "max_width": "Breedte aanpassen naar",
+              "quality": "Beeldkwaliteit",
+              "live_refresh": "Interval voor livebeeld",
+              "frames_path": "Opslagmap"
+            }
+          },
+          "schedule": {
+            "name": "Actieve uren",
+            "data": {
+              "active_hours": "Alleen opnemen tijdens actieve uren",
+              "active_sun": "Zonsopgang tot zonsondergang",
+              "active_start": "Van",
+              "active_end": "Tot"
+            },
+            "data_description": {
+              "active_hours": "Laat dit uitgeschakeld om dag en nacht op te nemen. Schakel dit in als de camera 's nachts geen bruikbaar beeld geeft. Zo bespaar je schijfruimte.",
+              "active_sun": "Neemt op tussen zonsopgang en zonsondergang op je thuislocatie. De tijden verschuiven met de seizoenen. Van en Tot gelden dan niet.",
+              "active_start": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. De periode mag over middernacht lopen, bijvoorbeeld van 22:00 tot 06:00.",
+              "active_end": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. Vanaf deze tijd worden er tot de volgende begintijd geen beelden opgeslagen."
+            }
+          },
+          "lighting": {
+            "name": "Verlichting bij opname",
+            "data": {
+              "capture_lights": "Lampen om in te schakelen",
+              "light_settle": "Wachttijd vóór opname",
+              "lights_mode": "Wanneer inschakelen",
+              "lights_window_start": "Begin van de periode",
+              "lights_window_end": "Einde van de periode"
+            },
+            "data_description": {
+              "capture_lights": "De lampen gaan vlak vóór elke opname aan en direct erna weer uit. Lampen die al aanstaan blijven aan.",
+              "light_settle": "Geeft de camera tijd om aan het licht te wennen. Verhoog de wachttijd als de opnames te donker zijn.",
+              "lights_mode": "De nacht loopt van zonsondergang tot zonsopgang op je thuislocatie en verschuift met de seizoenen. Voor een vaste periode gelden de tijden hieronder.",
+              "lights_window_start": "Geldt alleen bij ‘Alleen binnen een vaste periode’. De periode mag over middernacht lopen, bijvoorbeeld van 20:00 tot 06:00.",
+              "lights_window_end": "Vanaf deze tijd worden de lampen niet meer ingeschakeld voor opnames."
+            }
+          },
+          "disk_space": {
+            "name": "Schijfruimte (alle camera’s)",
+            "description": "Deze regel geldt voor alle camera’s en is via elke camera aan te passen.",
+            "data": {
+              "min_free_percent": "Vrijhouden op schijf",
+              "total_cap_gb": "Maximale grootte van alle archieven samen",
+              "low_disk_action": "Bij het bereiken van een limiet"
+            },
+            "data_description": {
+              "min_free_percent": "De schijf waarop de beelden staan wordt elke 15 minuten gecontroleerd. Kies 0 om de controle uit te schakelen.",
+              "total_cap_gb": "De maximale grootte van de archieven van alle camera’s samen. Bij 0 geldt er geen limiet.",
+              "low_disk_action": "Bij opruimen worden voor alle camera’s volledige dagen verwijderd, te beginnen bij de oudste dag. De beelden van vandaag blijven bewaard. Bij stoppen blijven alle beelden bewaard en worden pas nieuwe beelden opgeslagen zodra er weer ruimte is."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Deze URL is niet bereikbaar. Controleer het adres en of Home Assistant de camera kan bereiken.",
+      "invalid_auth": "De camera heeft deze inloggegevens geweigerd.",
+      "invalid_url": "Dit lijkt geen volledige URL te zijn.",
+      "invalid_scheme": "Alleen adressen die beginnen met http:// of https:// worden ondersteund.",
+      "invalid_interval": "Kies een opname-interval uit de lijst.",
+      "not_an_image": "Deze URL verwijst naar een pagina. Gebruik de directe link naar het afbeeldingsbestand.",
+      "timeout": "De camera heeft niet op tijd gereageerd.",
+      "invalid_light": "Voor opnameverlichting kun je alleen lampen en schakelaars gebruiken.",
+      "invalid_light_window": "Kies verschillende begin- en eindtijden voor de periode.",
+      "invalid_active_window": "De begin- en eindtijd van de actieve uren zijn gelijk.",
+      "frames_path_public": "Die map staat in www, dat Home Assistant zonder inloggen beschikbaar stelt via /local/. Kies een map buiten www.",
+      "frames_path_shared": "Een andere camera slaat al beelden op in die map. Geef elke camera een eigen map."
+    }
+  },
+  "selector": {
+    "readings_position": {
+      "options": {
+        "left": "Links",
+        "right": "Rechts",
+        "top": "Boven",
+        "bottom": "Onder"
+      }
+    },
+    "capture_interval": {
+      "options": {
+        "1": "Elke minuut",
+        "2": "Elke 2 minuten",
+        "3": "Elke 3 minuten",
+        "5": "Elke 5 minuten",
+        "10": "Elke 10 minuten",
+        "15": "Elke 15 minuten",
+        "20": "Elke 20 minuten",
+        "30": "Elke 30 minuten",
+        "60": "Elk uur"
+      }
+    },
+    "max_width": {
+      "options": {
+        "0": "Oorspronkelijk formaat",
+        "640": "640 px",
+        "800": "800 px",
+        "1024": "1024 px",
+        "1280": "1280 px",
+        "1600": "1600 px",
+        "1920": "1920 px"
+      }
+    },
+    "lights_mode": {
+      "options": {
+        "always": "Bij elke opname",
+        "night": "Alleen ’s nachts (zonsondergang tot zonsopgang)",
+        "window": "Alleen binnen een vaste periode"
+      }
+    },
+    "export_aspect": {
+      "options": {
+        "native": "Oorspronkelijk",
+        "landscape": "Liggend 16:9",
+        "portrait": "Staand 9:16",
+        "square": "Vierkant 1:1"
+      }
+    },
+    "low_disk_action": {
+      "options": {
+        "delete_oldest": "Oudste dag verwijderen",
+        "stop_capture": "Opnemen stoppen"
+      }
+    }
+  },
+  "entity": {
+    "camera": {
+      "camera": {
+        "name": "Livebeeld"
+      }
+    },
+    "sensor": {
+      "last_capture": {
+        "name": "Laatste opname"
+      },
+      "frame_count": {
+        "name": "Opgeslagen beelden"
+      },
+      "storage_used": {
+        "name": "Gebruikte opslagruimte"
+      },
+      "disk_free": {
+        "name": "Vrije schijfruimte"
+      }
+    },
+    "binary_sensor": {
+      "camera_online": {
+        "name": "Camera online"
+      }
+    }
+  },
+  "services": {
+    "capture_now": {
+      "name": "Nu opnemen",
+      "description": "Slaat direct een beeld op, vóór de volgende geplande opname.",
+      "fields": {
+        "entry_id": {
+          "name": "Camera",
+          "description": "Kies de webcam die een opname moet maken."
+        }
+      }
+    },
+    "purge_frames": {
+      "name": "Alle beelden verwijderen",
+      "description": "Verwijdert voorgoed alle opgeslagen beelden van deze camera. De timelapse begint opnieuw bij de volgende opname.",
+      "fields": {
+        "entry_id": {
+          "name": "Camera",
+          "description": "Kies de webcam waarvan je de beelden wilt verwijderen."
+        }
+      }
+    },
+    "pause_capture": {
+      "name": "Opnemen pauzeren",
+      "description": "Pauzeert het opslaan van beelden. Eerder opgeslagen beelden blijven bewaard.",
+      "fields": {
+        "entry_id": {
+          "name": "Camera",
+          "description": "Kies de webcam waarvan je de opnames wilt pauzeren."
+        }
+      }
+    },
+    "resume_capture": {
+      "name": "Opnemen hervatten",
+      "description": "Slaat weer beelden op volgens het ingestelde schema.",
+      "fields": {
+        "entry_id": {
+          "name": "Camera",
+          "description": "Kies de webcam waarvan je de opnames wilt hervatten."
+        }
+      }
+    },
+    "export_video": {
+      "name": "Video exporteren",
+      "description": "Maakt van een reeks opgeslagen beelden een MP4-bestand in de mediamap. De export duurt tot het bestand is opgeslagen. Dit kan enkele minuten duren.",
+      "fields": {
+        "entry_id": {
+          "name": "Camera",
+          "description": "Kies de webcam waarvan je beelden wilt exporteren."
+        },
+        "start": {
+          "name": "Van",
+          "description": "Eerste moment in de export. Laat leeg om bij het oudste opgeslagen beeld te beginnen."
+        },
+        "end": {
+          "name": "Tot",
+          "description": "Laatste moment in de export. Laat leeg om bij het nieuwste opgeslagen beeld te eindigen."
+        },
+        "fps": {
+          "name": "Beelden per seconde",
+          "description": "Afspeelsnelheid van de video. Bij 24 beelden per seconde duurt een dag met opnames om de 5 minuten 12 seconden."
+        },
+        "max_width": {
+          "name": "Maximale breedte",
+          "description": "Verkleint de video tot deze breedte. Bij 0 behoudt de video de afmetingen van de opgeslagen beelden."
+        },
+        "deflicker": {
+          "name": "Helderheidsverschillen verzachten",
+          "description": "Verzacht plotselinge helderheidsverschillen door wolken, net als de kaart tijdens het afspelen. Kies 0 om dit uit te schakelen."
+        },
+        "timestamp": {
+          "name": "Datum en tijd tonen",
+          "description": "Toont bij elk beeld de datum en tijd van de opname."
+        },
+        "timestamp_size": {
+          "name": "Grootte van datum en tijd",
+          "description": "Breedte van de datum en tijd als percentage van de videobreedte."
+        },
+        "overlay": {
+          "name": "Sensormetingen",
+          "description": "Sensormetingen die in de video worden getoond, met dezelfde instellingen als de kaart: entities, entities_left, overlay_title, overlay_title_left, graph_hours, show_graph en show_sun."
+        },
+        "readings_size": {
+          "name": "Grootte van sensormetingen",
+          "description": "Breedte van het blok met sensormetingen als percentage van de videobreedte. Bij twee blokken geldt dit voor het breedste blok."
+        },
+        "readings_position": {
+          "name": "Positie van sensormetingen",
+          "description": "Positie van het blok met sensormetingen (entities). Links en rechts plaatsen het blok in een onderste hoek, zoals op de kaart. Boven en onder centreren het blok aan die rand. Laat leeg om de positie van de kaart te gebruiken."
+        },
+        "readings_position_left": {
+          "name": "Positie van het linkerblok",
+          "description": "Positie van het tweede blok op de kaart (entities_left)."
+        },
+        "aspect": {
+          "name": "Beeldverhouding",
+          "description": "Snijdt het camerabeeld bij tot deze beeldverhouding en past de positie van de datum en metingen daarop aan. Kies ‘Oorspronkelijk’ om de beeldverhouding van de opnames te behouden."
+        },
+        "crop_position": {
+          "name": "Positie van uitsnede",
+          "description": "Bepaalt de positie van de uitsnede, van 0 (linker- of bovenrand) tot 100 (rechter- of onderrand). Bij 50 staat de uitsnede in het midden."
+        },
+        "every": {
+          "name": "Elk zoveelste beeld gebruiken",
+          "description": "Bij 1 wordt elk beeld gebruikt. Bij 5 wordt elk vijfde beeld gebruikt. De timelapse speelt dan vijf keer zo snel af en de video duurt een vijfde van de originele speelduur."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_entry": {
+      "message": "Er is geen webcam ingesteld met ID {entry_id}."
+    },
+    "entry_not_loaded": {
+      "message": "Webcam {entry_id} is momenteel niet geladen. Probeer het opnieuw zodra de webcam is gestart."
+    },
+    "slot_occupied": {
+      "message": "Er is al een beeld voor dit tijdstip. Wacht op de volgende opnametijd."
+    },
+    "not_an_image": {
+      "message": "De camera gaf {content_type} terug in plaats van een afbeelding."
+    },
+    "image_too_large": {
+      "message": "De camera gaf {size} bytes terug. De limiet is {limit} bytes."
+    },
+    "fetch_timeout": {
+      "message": "De camera heeft niet binnen {seconds} seconden gereageerd."
+    },
+    "http_error": {
+      "message": "De camera gaf HTTP {status} terug: {reason}."
+    },
+    "auth_error": {
+      "message": "De camera heeft het verzoek geweigerd met HTTP {status}."
+    },
+    "connection_error": {
+      "message": "De camera is niet bereikbaar: {error_type} ({error})."
+    },
+    "empty_response": {
+      "message": "De camera gaf een leeg antwoord terug."
+    },
+    "decode_error": {
+      "message": "Het antwoord van de camera kon niet als afbeelding worden gelezen: {error}."
+    },
+    "export_running": {
+      "message": "Voor deze camera loopt al een video-export. Wacht tot die klaar is of annuleer de export."
+    },
+    "export_no_frames": {
+      "message": "Er zijn geen opgeslagen beelden in deze periode."
+    },
+    "export_bad_range": {
+      "message": "De eindtijd ligt vóór de begintijd."
+    },
+    "export_cancelled": {
+      "message": "De video-export is geannuleerd."
+    },
+    "export_low_disk": {
+      "message": "Er is maar {free} MB vrij in de mediamap. Een export heeft minstens {needed} MB nodig."
+    },
+    "export_ffmpeg_missing": {
+      "message": "De video kon niet worden gecodeerd omdat ffmpeg ({binary}) niet is gevonden."
+    },
+    "export_ffmpeg_failed": {
+      "message": "ffmpeg kon de video niet coderen: {error}"
+    },
+    "export_failed": {
+      "message": "De video-export is mislukt: {error}"
+    },
+    "frames_path_shared": {
+      "message": "De opslagmap {path} van deze camera is al in gebruik door {other}. Camera’s in dezelfde map overschrijven elkaars beelden. Daarom is deze camera niet gestart. Kies een eigen map in de camera-instellingen."
+    }
+  },
+  "issues": {
+    "camera_offline": {
+      "title": "{entry_title} stuurt geen nieuwe beelden meer",
+      "description": "De laatste {ticks} opnames leverden precies hetzelfde beeld op. Waarschijnlijk is de camera of de bijbehorende software gestopt. Tot de camera weer nieuwe beelden levert, worden er geen opnames opgeslagen. Hierdoor ontstaat er een gat in de timelapse.\n\nControleer of de camera aanstaat en of de afbeeldings-URL nog opent in een browser."
+    },
+    "frames_public": {
+      "title": "{entry_title}: beelden zijn openbaar",
+      "description": "De opslagmap {path} staat in www, dat Home Assistant zonder inloggen beschikbaar stelt via /local/. Iedereen die Home Assistant kan bereiken, kan deze beelden openen. De bestandsnamen zijn eenvoudig te raden. Kies in de camera-instellingen een map buiten www en verplaats of verwijder daarna de beelden die nog in {path} staan."
+    },
+    "low_disk_stopped": {
+      "title": "Webcamopnames gepauzeerd wegens gebrek aan schijfruimte",
+      "description": "Geen enkele camera slaat nieuwe beelden op. Er is minder vrije schijfruimte dan de regel toestaat, of de archieven hebben hun maximale grootte bereikt. Maak ruimte vrij of pas de regel aan onder Schijfruimte in de instellingen van een camera. De opnames worden automatisch hervat."
+    },
+    "low_disk_pruned": {
+      "title": "Oude webcambeelden verwijderd om schijfruimte vrij te maken",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Oude webcambeelden verwijderd om schijfruimte vrij te maken",
+            "description": "De schijfruimteregel heeft de beelden van {days} verwijderd ({freed_mb} MB). Pas de regel onder Schijfruimte aan in de instellingen van een camera als je meer beelden wilt bewaren."
+          }
+        }
+      }
+    }
+  }
+}
