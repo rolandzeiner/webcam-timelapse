@@ -1,9 +1,9 @@
 """Rendering a stretch of the archive to an MP4.
 
 The frames are already on disk as individual WebP files; an export decodes
-them one at a time, optionally draws the card's overlay on each, and pipes
-the raw pixels into ffmpeg. Nothing is ever held in memory beyond the one
-frame in flight — a fortnight at one minute is 20,000 frames, and Home
+them two at a time, optionally draws the card's overlay on each, and pipes
+the raw pixels into ffmpeg. Nothing is ever held in memory beyond the few
+frames in flight — a fortnight at one minute is 20,000 frames, and Home
 Assistant's container is commonly capped at 1 GiB.
 
 ffmpeg is a *soft* dependency. Home Assistant's container ships the binary,
@@ -988,6 +988,9 @@ class VideoExporter:
                 # We are the one being cancelled — HA is stopping, or the
                 # script that called the service was. Let it through.
                 raise
+            if self._status.state == STATE_DONE and self._status.result is not None:
+                # Too late: the video was already finished.
+                return self._status.result
             # The export was cancelled from elsewhere (the card's cancel
             # button). To the caller that is a failed call, not a
             # cancellation of the caller itself.

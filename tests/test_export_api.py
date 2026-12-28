@@ -532,6 +532,26 @@ async def test_a_cancel_after_the_last_frame_leaves_a_finished_export(
     assert exporter.status.state == "done"
 
 
+async def test_a_waiting_action_gets_the_video_a_late_cancel_found_finished(
+    hass: HomeAssistant, entry_with_frames: Any
+) -> None:
+    exporter = async_get_exporter(hass, entry_with_frames)
+    checking = asyncio.Event()
+
+    async def check() -> None:
+        checking.set()
+        await asyncio.Event().wait()
+
+    with patch.object(exporter, "async_check_folder", check):
+        waiting = hass.async_create_task(exporter.async_export(ExportOptions()))
+        async with asyncio.timeout(10):
+            await checking.wait()
+            assert exporter.async_cancel()
+            result = await waiting
+
+    assert result == exporter.status.result
+
+
 @pytest.mark.parametrize(
     "command", [WS_TYPE_EXPORT_START, WS_TYPE_EXPORT_SUBSCRIBE, WS_TYPE_EXPORT_CANCEL]
 )

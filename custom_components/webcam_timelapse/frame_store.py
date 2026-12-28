@@ -27,7 +27,8 @@ from typing import Any, Final
 
 FRAME_SUFFIX: Final = ".webp"
 _TMP_SUFFIX: Final = ".tmp"
-#: Downscaled copies of frames, made on request for the card, live under
+#: Downscaled copies of frames for the card, the smallest made with the
+#: capture and the others on request, live under
 #: ``<frames_dir>/sizes/<width>/<slot>.webp``. They are a cache: deleting
 #: the folder costs nothing but the time to make them again.
 SIZES_DIR: Final = "sizes"
@@ -38,7 +39,7 @@ def slot_for(timestamp: float, step: int, offset: int = 0) -> int:
 
     Rounds rather than floors: at intervals up to an hour the capture fires
     on local wall-clock minutes, so in a timezone like UTC+05:45 a tick can
-    sit between two slots, and the grid still has to stay uniform.
+    sit between two slots. It gets the nearest one.
     """
     return round((timestamp - offset) / step) * step + offset
 
@@ -145,9 +146,9 @@ def scan_slots(frames_dir: Path) -> list[int]:
             if not name.endswith(FRAME_SUFFIX):
                 continue
             stem = name[: -len(FRAME_SUFFIX)]
-            # str.isdigit() rejects "-1", "1.5", "" and any unicode oddity
-            # that int() would otherwise happily accept.
-            if not stem.isdigit():
+            # Rejects "-1", "1.5" and "". ASCII only, because isdigit() also
+            # accepts "²", which int() then fails on.
+            if not (stem.isascii() and stem.isdigit()):
                 continue
             slots.append(int(stem))
     slots.sort()

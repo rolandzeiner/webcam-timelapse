@@ -157,6 +157,7 @@ def test_scan_slots_ignores_foreign_files(frames_dir: Path) -> None:
     (frames_dir / "README.txt").write_text("hands off")
     (frames_dir / "notaslot.webp").write_bytes(b"x")
     (frames_dir / "-17.webp").write_bytes(b"x")
+    (frames_dir / "².webp").write_bytes(b"x")
     (frames_dir / "1754050800.webp.tmp").write_bytes(b"x")
     (frames_dir / "1754050900.jpg").write_bytes(b"x")
 

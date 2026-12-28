@@ -70,8 +70,9 @@ def captures_reach(
     """Whether any capture falls into fixed active hours at some time of year.
 
     Above an hour the grid is in UTC and the window on the home's clock, so a
-    long interval can miss it altogether. Asked for today and for half a year
-    on: a window that is hit only in summer time is unusual, not wrong.
+    long interval can miss it altogether. Asked for four days spread over the
+    year: a window that is hit only in summer or only in winter time is
+    unusual, not wrong.
     """
     day = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     first = day + timedelta(
@@ -79,7 +80,7 @@ def captures_reach(
     )
     captures = [
         first + timedelta(days=days, minutes=minutes)
-        for days in (0, 182)
+        for days in (0, 91, 182, 273)
         for minutes in range(0, 24 * 60, interval_minutes)
     ]
     # Up to an hour the captures run on the home's clock already.

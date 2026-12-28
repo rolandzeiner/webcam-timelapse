@@ -79,6 +79,17 @@ async def test_whether_any_capture_falls_into_the_window(
     assert captures_reach(times, interval, dt.time.fromisoformat(start)) is expected
 
 
+@pytest.mark.parametrize("today", ["2027-01-15", "2027-04-10", "2027-10-10"])
+async def test_a_window_hit_only_in_winter_counts_all_year(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, today: str
+) -> None:
+    """Summer time lasts seven months, so half a year on can be summer again."""
+    await hass.config.async_set_time_zone("Europe/Vienna")
+    freezer.move_to(today)
+    # 12:00 UTC is 13:00 in winter and 14:00 in summer.
+    assert captures_reach((dt.time(12, 30), dt.time(13, 30)), 1440, dt.time(12, 0))
+
+
 async def test_short_intervals_run_on_the_home_clock(hass: HomeAssistant) -> None:
     """Nepal is 5:45 ahead of UTC, and its hourly capture is still on the hour."""
     await hass.config.async_set_time_zone("Asia/Kathmandu")
