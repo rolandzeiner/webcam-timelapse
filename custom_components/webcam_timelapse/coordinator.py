@@ -24,6 +24,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import (
+    async_call_later,
     async_track_time_change,
     async_track_utc_time_change,
 )
@@ -41,6 +42,7 @@ from .capture import (
 )
 from .const import (
     CAMERA_STALE_TICKS,
+    CAPTURE_RETRY_DELAYS,
     CAPTURE_SECOND_MAX,
     CAPTURE_SECOND_MIN,
     CONF_CAPTURE_INTERVAL,
@@ -69,7 +71,7 @@ from .disk_guard import disk_usage, get_guard
 from .disk_policy import gb_to_bytes, prune_to_size
 from .encode import ImageDecodeError, encode_webp, frame_size, measure_luma
 from .lights import CaptureLights, lights_mode, lights_window
-from .schedule import active_hours, is_active
+from .schedule import active_hours, grid_offset, is_active
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -164,9 +166,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         start = dt_util.parse_time(
             str(config.get(CONF_CAPTURE_START, DEFAULT_CAPTURE_START))
         )
-        self.grid_offset = 0
-        if self.interval_minutes > 60 and start is not None:
-            self.grid_offset = (start.hour * 3600 + start.minute * 60) % self.step
+        self.grid_offset = grid_offset(self.interval_minutes, start)
 
         self.capture_lights = CaptureLights(
             hass,
@@ -190,6 +190,11 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         self.paused = False
         self._capture_pending = False
+        # The slot a retry is due for, how many were made for it, and the
+        # timer of the next one.
+        self._retry_slot: int | None = None
+        self._retries = 0
+        self._unsub_retry: Callable[[], None] | None = None
         # Serialises captures. A slow camera plus a short interval can put
         # two ticks in flight at once, and two concurrent encodes on a Pi
         # is exactly the wrong thing to allow.
@@ -282,6 +287,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for unsub in self._unsub:
             unsub()
         self._unsub.clear()
+        self._cancel_retry()
 
     # ------------------------------------------------------------------
     # Capture
@@ -289,6 +295,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_tick(self, now: datetime) -> None:
         """Grid tick — request a refresh that performs a capture."""
+        self._cancel_retry()
         if self.paused:
             return
         # Outside the active hours the slot is simply left empty. Not a
@@ -302,6 +309,40 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         self._capture_pending = True
         await self.async_refresh()
+
+    @callback
+    def _schedule_retry(self, slot: int) -> None:
+        """Try a failed capture again, at the intervals longer than an hour.
+
+        One unreachable moment would otherwise leave the entities unavailable
+        and the slot empty for up to a day.
+        """
+        if self.interval_minutes <= 60 or self._retries >= len(CAPTURE_RETRY_DELAYS):
+            return
+        delay = CAPTURE_RETRY_DELAYS[self._retries]
+        self._retries += 1
+        self._unsub_retry = async_call_later(
+            self.hass, delay, partial(self._async_retry, slot)
+        )
+
+    async def _async_retry(self, slot: int, _now: datetime) -> None:
+        """Capture into the slot that stayed empty."""
+        self._unsub_retry = None
+        if self.paused:
+            return
+        if (guard := get_guard(self.hass)) is not None and guard.capture_blocked:
+            return
+        self._retry_slot = slot
+        await self.async_refresh()
+
+    @callback
+    def _cancel_retry(self) -> None:
+        """Forget a failed capture: it succeeded, or a new one is due."""
+        self._retries = 0
+        self._retry_slot = None
+        if self._unsub_retry is not None:
+            self._unsub_retry()
+            self._unsub_retry = None
 
     @callback
     def async_set_paused(self, paused: bool) -> None:
@@ -537,6 +578,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             self.last_frame = frame.data
             self.frame_size = (frame.width, frame.height)
+            self._cancel_retry()
             return True
 
     # ------------------------------------------------------------------
@@ -545,6 +587,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Capture if a tick asked for it, then rebuild the archive state."""
+        due, self._retry_slot = self._retry_slot, None
         if self._capture_pending:
             self._capture_pending = False
             # Take this entry's share of the capture second back out before
@@ -555,12 +598,17 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # in, an entry on second 29 would sit half a second from the
             # next slot on the one-minute grid.
             now = dt_util.utcnow().timestamp()
-            slot = frame_store.slot_for(
+            due = frame_store.slot_for(
                 now - (self.capture_second - CAPTURE_SECOND_MIN),
                 self.step,
                 self.grid_offset,
             )
-            await self._async_capture(slot)
+        if due is not None:
+            try:
+                await self._async_capture(due)
+            except UpdateFailed:
+                self._schedule_retry(due)
+                raise
 
         return await self._async_scan_and_prune()
 
@@ -622,6 +670,10 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if raw is not None:
                     with contextlib.suppress(ImageDecodeError):
                         self.frame_size = frame_size(raw)
+                        # For the camera entity to show after a restart: the
+                        # next capture can be a day away.
+                        if self.last_frame is None:
+                            self.last_frame = raw
 
             return {
                 "index": frame_store.build_index(slots, self.step, self.grid_offset),

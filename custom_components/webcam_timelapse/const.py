@@ -183,6 +183,12 @@ ALLOWED_CAPTURE_INTERVALS: Final[tuple[int, ...]] = (
 CAPTURE_SECOND_MIN: Final = 5
 CAPTURE_SECOND_MAX: Final = 29
 
+# Above one hour, a capture that failed is tried again into its own slot after
+# these pauses, in seconds: 5, 15, 35 and 65 minutes past the slot. Up to an
+# hour the next tick is soon enough. Not for longer, because the frame keeps
+# the slot's time and the light should still be about the same.
+CAPTURE_RETRY_DELAYS: Final[tuple[int, ...]] = (300, 600, 1200, 1800)
+
 ALLOWED_MAX_WIDTHS: Final[tuple[int, ...]] = (0, 640, 800, 1024, 1280, 1600, 1920)
 
 # Widths the frame view can downscale to (``?w=``), smallest first. A card

@@ -393,6 +393,8 @@ The picture is fetched 5 to 29 seconds past the minute, so a camera that publish
 
 Every capture is compared with the previous one. If the camera returns an unchanged picture, either a `304` response or byte-identical data, nothing is stored and that slot becomes a gap. After three in a row, **Camera online** turns off and a repair issue appears.
 
+At intervals longer than one hour, a capture that fails is tried again 5, 15, 35 and 65 minutes after its time and stored under that time. At shorter intervals the next capture comes soon enough.
+
 Pruning runs on the same tick. In normal use that's one file deleted per capture.
 
 The live camera entity fetches separately, at its own refresh interval, so an open dashboard doesn't affect the archive.
@@ -454,7 +456,7 @@ Either Home Assistant wasn't running, or the camera returned the same picture se
 Check that the camera entity still shows a picture, and the camera behind it if you picked one from Home Assistant. Then look for a repair issue under **Settings → System → Repairs**.
 
 **Older frames vanished from the timeline.**
-You changed the capture interval to a longer one. The frames are still on disk, and switching back shows them again.
+You changed the capture interval or the capture start time. Frames taken at times the new schedule doesn't have are hidden, not deleted, and switching back shows them again.
 
 **Playback stutters.**
 Lower the speed, or reduce **Resize to**. Each frame has to be decoded, and a low-powered tablet has a limit.

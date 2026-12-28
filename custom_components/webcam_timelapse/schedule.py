@@ -13,7 +13,7 @@ sunrise to sunset at the home's location, which moves with the seasons.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Any, Final, Literal
 
 from homeassistant.core import HomeAssistant
@@ -21,6 +21,7 @@ from homeassistant.helpers.sun import is_up
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CAPTURE_SECOND_MIN,
     CONF_ACTIVE_END,
     CONF_ACTIVE_HOURS,
     CONF_ACTIVE_START,
@@ -50,6 +51,41 @@ def active_hours(config: Mapping[str, Any]) -> ActiveHours:
         _read(CONF_ACTIVE_START, DEFAULT_ACTIVE_START),
         _read(CONF_ACTIVE_END, DEFAULT_ACTIVE_END),
     )
+
+
+def grid_offset(interval_minutes: int, start: time | None) -> int:
+    """Seconds after midnight UTC at which an interval's grid begins.
+
+    Only intervals longer than an hour have a start time; the others run on
+    the full hour.
+    """
+    if interval_minutes <= 60 or start is None:
+        return 0
+    return (start.hour * 3600 + start.minute * 60) % (interval_minutes * 60)
+
+
+def captures_reach(
+    window: tuple[time, time], interval_minutes: int, start: time | None
+) -> bool:
+    """Whether any capture falls into fixed active hours at some time of year.
+
+    Above an hour the grid is in UTC and the window on the home's clock, so a
+    long interval can miss it altogether. Asked for today and for half a year
+    on: a window that is hit only in summer time is unusual, not wrong.
+    """
+    day = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    first = day + timedelta(
+        seconds=grid_offset(interval_minutes, start) + CAPTURE_SECOND_MIN
+    )
+    captures = [
+        first + timedelta(days=days, minutes=minutes)
+        for days in (0, 182)
+        for minutes in range(0, 24 * 60, interval_minutes)
+    ]
+    # Up to an hour the captures run on the home's clock already.
+    if interval_minutes > 60:
+        captures = [dt_util.as_local(capture) for capture in captures]
+    return any(in_window(capture.time(), *window) for capture in captures)
 
 
 def is_active(hass: HomeAssistant, hours: ActiveHours, moment: datetime) -> bool:

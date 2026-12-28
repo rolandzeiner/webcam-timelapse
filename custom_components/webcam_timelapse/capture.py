@@ -21,7 +21,7 @@ import aiohttp
 from homeassistant.components.camera import async_get_image
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .const import DOMAIN, FETCH_TIMEOUT_SECONDS, MAX_IMAGE_BYTES, USER_AGENT
@@ -162,7 +162,7 @@ async def fetch_camera_frame(
         )
     try:
         image = await async_get_image(hass, entity_id, timeout=FETCH_TIMEOUT_SECONDS)
-    except (HomeAssistantError, aiohttp.ClientError, OSError) as err:
+    except Exception as err:
         raise UpdateFailed(
             translation_domain=DOMAIN,
             translation_key="source_error",

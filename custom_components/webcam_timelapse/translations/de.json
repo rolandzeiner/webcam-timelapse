@@ -112,7 +112,7 @@
               "active_hours": "Aus lassen, um rund um die Uhr aufzunehmen. Einschalten für eine Kamera, die nachts nichts zeigt: keine dunklen Bilder, weniger Speicher.",
               "active_sun": "Nimmt auf, solange am Standort deines Zuhauses die Sonne über dem Horizont steht. So wandert das Fenster mit den Jahreszeiten; Von und Bis werden ignoriert.",
               "active_start": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ein Zeitraum über Mitternacht, etwa 22:00 bis 06:00, funktioniert.",
-              "capture_start": "Gilt für Intervalle über einer Stunde. Bei 24 Stunden wird täglich zur gewählten Uhrzeit in UTC aufgenommen.",
+              "capture_start": "Gilt für Intervalle über einer Stunde. Bei 24 Stunden wird täglich zur gewählten Uhrzeit in UTC aufgenommen. Wenn du sie änderst, verschwinden Bilder von anderen Uhrzeiten aus der Zeitleiste. Sie bleiben gespeichert und sind wieder da, sobald du die alte Zeit einstellst.",
               "active_end": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ab dieser Uhrzeit werden bis zum nächsten Beginn keine Bilder gespeichert."
             }
           },
@@ -161,6 +161,7 @@
       "invalid_light": "Als Licht für die Aufnahme können nur Lichter und Schalter verwendet werden.",
       "invalid_light_window": "Das Zeitfenster muss zu unterschiedlichen Uhrzeiten beginnen und enden.",
       "invalid_active_window": "Die aktiven Zeiten beginnen und enden zur selben Uhrzeit.",
+      "active_hours_miss_capture": "Bei diesem Intervall und dieser Startzeit fällt keine Aufnahme in die aktiven Zeiten. Ändere das Intervall, die Startzeit oder die aktiven Zeiten.",
       "frames_path_public": "Dieser Ordner liegt in www, das Home Assistant ohne Anmeldung unter /local/ ausliefert. Wähle einen Ordner außerhalb von www.",
       "frames_path_shared": "Eine andere Kamera speichert ihre Bilder schon in diesem Ordner. Gib jeder Kamera einen eigenen Ordner."
     },
@@ -208,7 +209,7 @@
               "active_hours": "Aus lassen, um rund um die Uhr aufzunehmen. Einschalten für eine Kamera, die nachts nichts zeigt: keine dunklen Bilder, weniger Speicher.",
               "active_sun": "Nimmt auf, solange am Standort deines Zuhauses die Sonne über dem Horizont steht. So wandert das Fenster mit den Jahreszeiten; Von und Bis werden ignoriert.",
               "active_start": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ein Zeitraum über Mitternacht, etwa 22:00 bis 06:00, funktioniert.",
-              "capture_start": "Gilt für Intervalle über einer Stunde. Bei 24 Stunden wird täglich zur gewählten Uhrzeit in UTC aufgenommen.",
+              "capture_start": "Gilt für Intervalle über einer Stunde. Bei 24 Stunden wird täglich zur gewählten Uhrzeit in UTC aufgenommen. Wenn du sie änderst, verschwinden Bilder von anderen Uhrzeiten aus der Zeitleiste. Sie bleiben gespeichert und sind wieder da, sobald du die alte Zeit einstellst.",
               "active_end": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ab dieser Uhrzeit werden bis zum nächsten Beginn keine Bilder gespeichert."
             }
           },
@@ -257,6 +258,7 @@
       "invalid_light": "Als Licht für die Aufnahme können nur Lichter und Schalter verwendet werden.",
       "invalid_light_window": "Das Zeitfenster muss zu unterschiedlichen Uhrzeiten beginnen und enden.",
       "invalid_active_window": "Die aktiven Zeiten beginnen und enden zur selben Uhrzeit.",
+      "active_hours_miss_capture": "Bei diesem Intervall und dieser Startzeit fällt keine Aufnahme in die aktiven Zeiten. Ändere das Intervall, die Startzeit oder die aktiven Zeiten.",
       "frames_path_public": "Dieser Ordner liegt in www, das Home Assistant ohne Anmeldung unter /local/ ausliefert. Wähle einen Ordner außerhalb von www.",
       "frames_path_shared": "Eine andere Kamera speichert ihre Bilder schon in diesem Ordner. Gib jeder Kamera einen eigenen Ordner."
     }

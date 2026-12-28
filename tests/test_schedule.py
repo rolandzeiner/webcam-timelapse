@@ -15,7 +15,12 @@ from custom_components.webcam_timelapse.const import (
     CONF_ACTIVE_START,
     CONF_ACTIVE_SUN,
 )
-from custom_components.webcam_timelapse.schedule import SUN, active_hours, is_active
+from custom_components.webcam_timelapse.schedule import (
+    SUN,
+    active_hours,
+    captures_reach,
+    is_active,
+)
 
 from .conftest import make_entry, setup_entry
 from .test_coordinator import BASE, fire_tick
@@ -44,6 +49,40 @@ def test_falls_back_to_the_defaults_for_an_unreadable_time() -> None:
     assert active_hours(
         {CONF_ACTIVE_HOURS: True, CONF_ACTIVE_START: "", CONF_ACTIVE_END: "noon"}
     ) == (dt.time(6, 0), dt.time(22, 0))
+
+
+@pytest.mark.parametrize(
+    ("window", "interval", "start", "expected"),
+    [
+        # 07:30 UTC is 08:30 in winter and 09:30 in summer.
+        (("08:00", "09:00"), 1440, "07:30", True),
+        (("09:00", "10:00"), 1440, "07:30", True),
+        (("10:00", "20:00"), 1440, "07:30", False),
+        # Across midnight, and every twelve hours.
+        (("22:00", "06:00"), 720, "11:00", True),
+        # Up to an hour the start time counts for nothing.
+        (("10:00", "10:30"), 60, "07:30", True),
+        (("10:05", "10:25"), 30, "07:30", False),
+    ],
+)
+async def test_whether_any_capture_falls_into_the_window(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    window: tuple[str, str],
+    interval: int,
+    start: str,
+    expected: bool,
+) -> None:
+    await hass.config.async_set_time_zone("Europe/Vienna")
+    freezer.move_to(BASE)
+    times = (dt.time.fromisoformat(window[0]), dt.time.fromisoformat(window[1]))
+    assert captures_reach(times, interval, dt.time.fromisoformat(start)) is expected
+
+
+async def test_short_intervals_run_on_the_home_clock(hass: HomeAssistant) -> None:
+    """Nepal is 5:45 ahead of UTC, and its hourly capture is still on the hour."""
+    await hass.config.async_set_time_zone("Asia/Kathmandu")
+    assert captures_reach((dt.time(10, 0), dt.time(10, 30)), 60, None)
 
 
 @pytest.mark.parametrize(

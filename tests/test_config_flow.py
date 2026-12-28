@@ -34,6 +34,7 @@ from custom_components.webcam_timelapse.const import (
     CONF_ACTIVE_SUN,
     CONF_CAPTURE_INTERVAL,
     CONF_CAPTURE_LIGHTS,
+    CONF_CAPTURE_START,
     CONF_FRAMES_PATH,
     CONF_LIGHT_SETTLE,
     CONF_LIGHTS_MODE,
@@ -477,6 +478,38 @@ async def test_active_hours_that_start_when_they_end_are_refused(
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "invalid_active_window"}
+
+
+async def test_active_hours_without_a_capture_are_refused(
+    hass: HomeAssistant, mock_probe: AsyncMock
+) -> None:
+    """Noon UTC is never between 06:00 and 08:00 in Vienna."""
+    await hass.config.async_set_time_zone("Europe/Vienna")
+    schedule = {
+        CONF_ACTIVE_HOURS: True,
+        CONF_ACTIVE_START: "06:00:00",
+        CONF_ACTIVE_END: "08:00:00",
+        CONF_CAPTURE_START: "12:00:00",
+    }
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input(**{CONF_CAPTURE_INTERVAL: "1440"}, schedule=schedule),
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "active_hours_miss_capture"}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input(
+            **{CONF_CAPTURE_INTERVAL: "1440"},
+            schedule={**schedule, CONF_CAPTURE_START: "06:00:00"},
+        ),
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 async def test_an_empty_window_only_matters_when_it_is_used(

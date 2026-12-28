@@ -70,6 +70,8 @@ def register_camera(
     hass: HomeAssistant, object_id: str = "garten", platform: str = "generic"
 ) -> er.RegistryEntry:
     """A camera with a registry entry, which is what a rename needs."""
+    # The fixture's camera has the name already, and would make this one "_2".
+    hass.states.async_remove(f"camera.{object_id}")
     entity = er.async_get(hass).async_get_or_create(
         "camera", platform, f"id-{object_id}", suggested_object_id=object_id
     )
@@ -125,6 +127,8 @@ async def test_a_missing_or_unavailable_camera_is_not_asked(
         ConfigEntryAuthFailed("login"),
         aiohttp.ClientError("gone"),
         TimeoutError(),
+        # Whatever its library raises and nobody there caught.
+        KeyError("snapshot"),
     ],
 )
 async def test_a_failing_camera_is_an_update_failure(
@@ -378,6 +382,30 @@ async def test_reconfigure_to_another_camera_entity_aborts(
     )
 
     assert result["reason"] == "unique_id_mismatch"
+
+
+async def test_reconfigure_after_the_camera_was_set_up_again(
+    hass: HomeAssistant, get_image: AsyncMock
+) -> None:
+    """The same entity id, but a new registry entry and so a new unique ID."""
+    old = register_camera(hass)
+    entry = make_entry(
+        **{CONF_SOURCE_CAMERA: CAMERA},
+        unique_id=source_unique_id(hass, {CONF_SOURCE_CAMERA: CAMERA}),
+    )
+    entry.add_to_hass(hass)
+    before = entry.unique_id
+    er.async_get(hass).async_remove(old.entity_id)
+    assert register_camera(hass, platform="onvif").entity_id == CAMERA
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], camera_input()
+    )
+
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.unique_id != before
+    assert entry.unique_id == source_unique_id(hass, {CONF_SOURCE_CAMERA: CAMERA})
 
 
 async def test_reconfigure_to_a_camera_that_has_an_entry_aborts(

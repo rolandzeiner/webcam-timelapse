@@ -112,7 +112,7 @@
               "active_hours": "Leave it off to capture around the clock. Turn it on for a camera that shows nothing at night: no dark frames, less disk.",
               "active_sun": "Captures while the sun is up at your home's location, so the window moves with the seasons. From and To are ignored.",
               "active_start": "Ignored while “Sunrise to sunset” is on. A window across midnight, such as 22:00 to 06:00, works.",
-              "capture_start": "Applies to intervals longer than one hour. For a 24-hour interval, captures run daily at this UTC time.",
+              "capture_start": "Applies to intervals longer than one hour. For a 24-hour interval, captures run daily at this UTC time. Changing it hides the frames taken at other times. They stay on disk and come back when you set the old time again.",
               "active_end": "Ignored while “Sunrise to sunset” is on. From this time on no frames are saved until the next start."
             }
           },
@@ -161,6 +161,7 @@
       "invalid_light": "Only lights and switches can be used as capture lights.",
       "invalid_light_window": "The time window has to start and end at different times.",
       "invalid_active_window": "The active hours start and end at the same time.",
+      "active_hours_miss_capture": "No capture falls within the active hours at this interval and start time. Change the interval, the start time or the active hours.",
       "frames_path_public": "That folder is inside www, which Home Assistant serves without login at /local/. Choose a folder outside www.",
       "frames_path_shared": "Another camera already stores its frames in that folder. Give each camera a folder of its own."
     },
@@ -208,7 +209,7 @@
               "active_hours": "Leave it off to capture around the clock. Turn it on for a camera that shows nothing at night: no dark frames, less disk.",
               "active_sun": "Captures while the sun is up at your home's location, so the window moves with the seasons. From and To are ignored.",
               "active_start": "Ignored while “Sunrise to sunset” is on. A window across midnight, such as 22:00 to 06:00, works.",
-              "capture_start": "Applies to intervals longer than one hour. For a 24-hour interval, captures run daily at this UTC time.",
+              "capture_start": "Applies to intervals longer than one hour. For a 24-hour interval, captures run daily at this UTC time. Changing it hides the frames taken at other times. They stay on disk and come back when you set the old time again.",
               "active_end": "Ignored while “Sunrise to sunset” is on. From this time on no frames are saved until the next start."
             }
           },
@@ -257,6 +258,7 @@
       "invalid_light": "Only lights and switches can be used as capture lights.",
       "invalid_light_window": "The time window has to start and end at different times.",
       "invalid_active_window": "The active hours start and end at the same time.",
+      "active_hours_miss_capture": "No capture falls within the active hours at this interval and start time. Change the interval, the start time or the active hours.",
       "frames_path_public": "That folder is inside www, which Home Assistant serves without login at /local/. Choose a folder outside www.",
       "frames_path_shared": "Another camera already stores its frames in that folder. Give each camera a folder of its own."
     }

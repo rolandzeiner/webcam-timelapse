@@ -45,6 +45,7 @@ from homeassistant.helpers.selector import (
     TimeSelector,
 )
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .capture import basic_auth_header, fetch_camera_frame, request_headers
 from .const import (
@@ -107,7 +108,7 @@ from .coordinator import entry_frames_dir
 from .disk_guard import get_guard
 from .frame_store import in_public_www, same_folder
 from .lights import lights_mode, lights_window
-from .schedule import active_hours
+from .schedule import active_hours, captures_reach
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -609,6 +610,13 @@ async def _validate(
     if isinstance(window := active_hours(flat), tuple) and window[0] == window[1]:
         errors["base"] = "invalid_active_window"
         return {}, errors
+    if isinstance(window, tuple) and not captures_reach(
+        window,
+        int(flat.get(CONF_CAPTURE_INTERVAL, DEFAULT_CAPTURE_INTERVAL)),
+        dt_util.parse_time(str(flat.get(CONF_CAPTURE_START) or DEFAULT_CAPTURE_START)),
+    ):
+        errors["base"] = "active_hours_miss_capture"
+        return {}, errors
 
     if folder := str(flat.get(CONF_FRAMES_PATH) or "").strip():
         www = Path(hass.config.path("www"))
@@ -713,10 +721,18 @@ class WebcamTimelapseConfigFlow(ConfigFlow, domain=DOMAIN):
             if not errors:
                 unique_id = source_unique_id(self.hass, data)
                 await self.async_set_unique_id(unique_id)
-                if (CONF_SOURCE_CAMERA in data) != (CONF_SOURCE_CAMERA in entry.data):
-                    # From a URL to a camera entity or back. The two can't be
+                source = data.get(CONF_SOURCE_CAMERA)
+                stored = entry.data.get(CONF_SOURCE_CAMERA)
+                if unique_id == entry.unique_id:
+                    pass
+                elif (source is None) != (stored is None) or (
+                    source is not None and source == stored
+                ):
+                    # From a URL to a camera entity or back: the two can't be
                     # compared, so the user's word that it is the same camera
-                    # counts, and the archive stays with it.
+                    # counts, and the archive stays with it. Or the camera was
+                    # set up again under its old entity id, which gives it a
+                    # new registry id.
                     self._abort_if_unique_id_configured(reload_on_update=False)
                 else:
                     self._abort_if_unique_id_mismatch()

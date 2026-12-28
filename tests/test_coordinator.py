@@ -19,6 +19,7 @@ from custom_components.webcam_timelapse import frame_store
 from custom_components.webcam_timelapse.const import (
     ALLOWED_CAPTURE_INTERVALS,
     CAMERA_STALE_TICKS,
+    CAPTURE_RETRY_DELAYS,
     CAPTURE_SECOND_MAX,
     CAPTURE_SECOND_MIN,
     CONF_CAPTURE_INTERVAL,
@@ -367,6 +368,88 @@ async def test_capture_failure_marks_the_coordinator_unsuccessful(
     await fire_tick(hass, freezer, 10)
 
     assert coordinator.last_update_success is False
+
+
+DAILY = {CONF_CAPTURE_INTERVAL: 1440, CONF_CAPTURE_START: "12:10:00"}
+
+
+async def test_a_failed_daily_capture_is_tried_again_into_its_slot(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(BASE)
+    entry = make_entry(**DAILY)
+    assert await setup_entry(hass, entry)
+    coordinator = entry.runtime_data
+    mock_fetch.side_effect = UpdateFailed("camera exploded")
+
+    await fire_tick(hass, freezer, 10)
+    await fire_tick(hass, freezer, 15, late=1)
+    assert mock_fetch.call_count == 2
+    assert coordinator.last_update_success is False
+
+    mock_fetch.side_effect = None
+    await fire_tick(hass, freezer, 25, late=2)
+    slot = int((BASE + dt.timedelta(minutes=10)).timestamp())
+    assert frame_store.scan_slots(coordinator.frames_dir) == [slot]
+    assert coordinator.last_update_success is True
+
+    # Done: nothing more until the next day.
+    await fire_tick(hass, freezer, 300)
+    assert mock_fetch.call_count == 3
+
+
+async def test_retries_end_and_start_over_with_the_next_capture(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(BASE)
+    entry = make_entry(**DAILY)
+    assert await setup_entry(hass, entry)
+    mock_fetch.side_effect = UpdateFailed("camera exploded")
+
+    for day in (0, 1):
+        mock_fetch.reset_mock()
+        for minute in (10, 16, 27, 48, 79, 200, 400):
+            await fire_tick(hass, freezer, day * 1440 + minute)
+        assert mock_fetch.call_count == 1 + len(CAPTURE_RETRY_DELAYS)
+
+
+async def test_no_retry_while_paused_or_at_short_intervals(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(BASE)
+    daily = make_entry(**DAILY)
+    assert await setup_entry(hass, daily)
+    mock_fetch.side_effect = UpdateFailed("camera exploded")
+    await fire_tick(hass, freezer, 10)
+    daily.runtime_data.async_set_paused(True)
+    await fire_tick(hass, freezer, 16)
+    assert mock_fetch.call_count == 1
+
+    assert await hass.config_entries.async_unload(daily.entry_id)
+    hourly = make_entry(
+        entry_id=EARLY_ENTRY_ID, unique_id="hourly", **{CONF_CAPTURE_INTERVAL: 60}
+    )
+    assert await setup_entry(hass, hourly)
+    mock_fetch.reset_mock()
+    await fire_tick(hass, freezer, 60)
+    await fire_tick(hass, freezer, 80)
+    assert mock_fetch.call_count == 1
+
+
+async def test_the_newest_frame_is_there_after_a_restart(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(BASE)
+    entry = make_entry(**DAILY)
+    assert await setup_entry(hass, entry)
+    await fire_tick(hass, freezer, 10)
+    stored = entry.runtime_data.live_frame
+    assert stored
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.runtime_data.live_frame == stored
 
 
 async def test_undecodable_payload_is_a_translated_failure(

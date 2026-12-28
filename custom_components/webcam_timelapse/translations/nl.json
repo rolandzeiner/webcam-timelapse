@@ -112,7 +112,7 @@
               "active_hours": "Laat dit uitgeschakeld om dag en nacht op te nemen. Schakel dit in als de camera 's nachts geen bruikbaar beeld geeft. Zo bespaar je schijfruimte.",
               "active_sun": "Neemt op tussen zonsopgang en zonsondergang op je thuislocatie. De tijden verschuiven met de seizoenen. Van en Tot gelden dan niet.",
               "active_start": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. De periode mag over middernacht lopen, bijvoorbeeld van 22:00 tot 06:00.",
-              "capture_start": "Geldt voor intervallen langer dan een uur. Bij een interval van 24 uur wordt elke dag op deze UTC-tijd een opname gemaakt.",
+              "capture_start": "Geldt voor intervallen langer dan een uur. Bij een interval van 24 uur wordt elke dag op deze UTC-tijd een opname gemaakt. Als je deze tijd wijzigt, verdwijnen beelden van andere tijdstippen uit de tijdlijn. Ze blijven bewaard en komen terug zodra je de oude tijd weer instelt.",
               "active_end": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. Vanaf deze tijd worden er tot de volgende begintijd geen beelden opgeslagen."
             }
           },
@@ -161,6 +161,7 @@
       "invalid_light": "Voor opnameverlichting kun je alleen lampen en schakelaars gebruiken.",
       "invalid_light_window": "Kies verschillende begin- en eindtijden voor de periode.",
       "invalid_active_window": "De begin- en eindtijd van de actieve uren zijn gelijk.",
+      "active_hours_miss_capture": "Bij dit interval en deze starttijd valt geen opname binnen de actieve uren. Wijzig het interval, de starttijd of de actieve uren.",
       "frames_path_public": "Die map staat in www, dat Home Assistant zonder inloggen beschikbaar stelt via /local/. Kies een map buiten www.",
       "frames_path_shared": "Een andere camera slaat al beelden op in die map. Geef elke camera een eigen map."
     },
@@ -208,7 +209,7 @@
               "active_hours": "Laat dit uitgeschakeld om dag en nacht op te nemen. Schakel dit in als de camera 's nachts geen bruikbaar beeld geeft. Zo bespaar je schijfruimte.",
               "active_sun": "Neemt op tussen zonsopgang en zonsondergang op je thuislocatie. De tijden verschuiven met de seizoenen. Van en Tot gelden dan niet.",
               "active_start": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. De periode mag over middernacht lopen, bijvoorbeeld van 22:00 tot 06:00.",
-              "capture_start": "Geldt voor intervallen langer dan een uur. Bij een interval van 24 uur wordt elke dag op deze UTC-tijd een opname gemaakt.",
+              "capture_start": "Geldt voor intervallen langer dan een uur. Bij een interval van 24 uur wordt elke dag op deze UTC-tijd een opname gemaakt. Als je deze tijd wijzigt, verdwijnen beelden van andere tijdstippen uit de tijdlijn. Ze blijven bewaard en komen terug zodra je de oude tijd weer instelt.",
               "active_end": "Geldt alleen wanneer ‘Zonsopgang tot zonsondergang’ uitstaat. Vanaf deze tijd worden er tot de volgende begintijd geen beelden opgeslagen."
             }
           },
@@ -257,6 +258,7 @@
       "invalid_light": "Voor opnameverlichting kun je alleen lampen en schakelaars gebruiken.",
       "invalid_light_window": "Kies verschillende begin- en eindtijden voor de periode.",
       "invalid_active_window": "De begin- en eindtijd van de actieve uren zijn gelijk.",
+      "active_hours_miss_capture": "Bij dit interval en deze starttijd valt geen opname binnen de actieve uren. Wijzig het interval, de starttijd of de actieve uren.",
       "frames_path_public": "Die map staat in www, dat Home Assistant zonder inloggen beschikbaar stelt via /local/. Kies een map buiten www.",
       "frames_path_shared": "Een andere camera slaat al beelden op in die map. Geef elke camera een eigen map."
     }
