@@ -407,14 +407,22 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_capture_now(self, *, allow_overwrite: bool = False) -> int:
         """Capture immediately, snapping to the nearest grid slot.
 
+        Above an hour the nearest slot can be half a day ahead: the frame
+        would carry a time that has not come yet, and the scheduled capture
+        would then overwrite it. Those intervals use the latest slot that
+        has already passed, which a missed capture leaves free.
+
         Raises:
             UpdateFailed: the fetch or encode failed.
             FileExistsError: the target slot already holds a frame and
                 ``allow_overwrite`` is False.
         """
-        slot = frame_store.slot_for(
-            dt_util.utcnow().timestamp(), self.step, self.grid_offset
+        snap = (
+            frame_store.slot_before
+            if self.interval_minutes > 60
+            else frame_store.slot_for
         )
+        slot = snap(dt_util.utcnow().timestamp(), self.step, self.grid_offset)
         if not allow_overwrite:
             exists = await self.hass.async_add_executor_job(
                 frame_store.frame_path(self.frames_dir, slot).exists

@@ -34,8 +34,18 @@ SIZES_DIR: Final = "sizes"
 
 
 def slot_for(timestamp: float, step: int, offset: int = 0) -> int:
-    """Snap a timestamp to the nearest slot on the offset capture grid."""
+    """Snap a timestamp to the nearest slot on the offset capture grid.
+
+    Rounds rather than floors: at intervals up to an hour the capture fires
+    on local wall-clock minutes, so in a timezone like UTC+05:45 a tick can
+    sit between two slots, and the grid still has to stay uniform.
+    """
     return round((timestamp - offset) / step) * step + offset
+
+
+def slot_before(timestamp: float, step: int, offset: int = 0) -> int:
+    """The latest slot on the offset capture grid that is not in the future."""
+    return int((timestamp - offset) // step) * step + offset
 
 
 def frame_path(frames_dir: Path, slot: int) -> Path:

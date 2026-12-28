@@ -237,6 +237,30 @@ async def test_daily_capture_uses_configured_utc_time(
     assert coordinator.data["index"] == {"t0": first, "count": 2, "gaps": []}
 
 
+@pytest.mark.parametrize("interval", [120, 240, 360, 720])
+async def test_long_intervals_repeat_from_the_start_time(
+    hass: HomeAssistant,
+    mock_fetch: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+    interval: int,
+) -> None:
+    freezer.move_to(BASE)
+    entry = make_entry(
+        **{CONF_CAPTURE_INTERVAL: interval, CONF_CAPTURE_START: "12:45:00"}
+    )
+    assert await setup_entry(hass, entry)
+    coordinator = entry.runtime_data
+
+    for tick in range(3):
+        mock_fetch.return_value = fresh_result(make_jpeg(seed=tick))
+        await fire_tick(hass, freezer, 45 + tick * interval)
+
+    first = int((BASE + dt.timedelta(minutes=45)).timestamp())
+    assert frame_store.scan_slots(coordinator.frames_dir) == [
+        first + tick * interval * 60 for tick in range(3)
+    ]
+
+
 async def test_a_tick_that_runs_late_still_lands_in_its_own_minute(
     hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -470,6 +494,30 @@ async def test_capture_now_refuses_to_overwrite_history(
     assert (
         frame_store.frame_path(coordinator.frames_dir, slot).read_bytes() == b"original"
     )
+
+
+async def test_capture_now_on_a_daily_interval_leaves_the_next_slot_alone(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """At 01:00 the nearest noon is 11 hours ahead, and its capture still to come."""
+    freezer.move_to(BASE + dt.timedelta(hours=13))
+    entry = make_entry(**{CONF_CAPTURE_INTERVAL: 1440, CONF_CAPTURE_START: "12:00:00"})
+    assert await setup_entry(hass, entry)
+    coordinator = entry.runtime_data
+    noon = int(BASE.timestamp())
+
+    # The last noon was missed, so its slot is free.
+    assert await coordinator.async_capture_now() == noon
+    manual = frame_store.frame_path(coordinator.frames_dir, noon).read_bytes()
+
+    # Now it is taken, and a second call says so instead of using the next one.
+    with pytest.raises(FileExistsError):
+        await coordinator.async_capture_now()
+
+    mock_fetch.return_value = fresh_result(make_jpeg(seed=9))
+    await fire_tick(hass, freezer, 1440)
+    assert frame_store.scan_slots(coordinator.frames_dir) == [noon, noon + 86400]
+    assert frame_store.frame_path(coordinator.frames_dir, noon).read_bytes() == manual
 
 
 async def test_capture_now_can_overwrite_when_explicitly_allowed(
