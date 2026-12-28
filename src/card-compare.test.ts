@@ -40,13 +40,20 @@ const INDEX: FrameIndex = {
 let served: FrameIndex;
 /** Frames the server answers with an error, by position in INDEX. */
 let missing: Set<number>;
+/** Every frame asked for, with the size. */
+let fetched: string[];
+const LIVE = "https://ha.test/api/camera_proxy/camera.garden?token=x";
 
 const source = (position: number): string => `blob:${T0 + position * STEP}`;
 
 function hass(): HomeAssistant {
   return {
     states: {
-      "camera.garden": { entity_id: "camera.garden", state: "idle", attributes: {} },
+      "camera.garden": {
+        entity_id: "camera.garden",
+        state: "idle",
+        attributes: { entity_picture: LIVE },
+      },
       "sensor.t": { entity_id: "sensor.t", state: "4", attributes: {} },
     },
     locale: { language: "en" },
@@ -60,6 +67,7 @@ function hass(): HomeAssistant {
             : { luma: [] },
       ),
     fetchWithAuth: (path: string) => {
+      fetched.push(path.slice(INDEX.base.length));
       const slot = Number(/(\d{9,})\.webp/.exec(path)![1]);
       return Promise.resolve(
         missing.has((slot - T0) / STEP)
@@ -77,6 +85,11 @@ const at = (el: Card): number =>
   Number(query<HTMLInputElement>(el, '.timeline input[type="range"]')!.value);
 const half = (el: Card, side: string): string | undefined =>
   query<HTMLImageElement>(el, `img.half.${side}`)?.src;
+/** The frame on the stage, under the held half. */
+const shown = (el: Card): string | undefined =>
+  [...root(el).querySelectorAll<HTMLImageElement>("img.layer")].find(
+    (layer) => layer.style.zIndex === "2",
+  )?.src;
 const side = (el: Card, name: string): HTMLElement => query(el, `.side.${name}`)!;
 const pressed = (el: Card): string[] =>
   [...root(el).querySelectorAll(".side")].map((b) => b.getAttribute("aria-pressed")!);
@@ -114,10 +127,19 @@ beforeEach(() => {
   document.body.innerHTML = "";
   served = INDEX;
   missing = new Set();
+  fetched = [];
   vi.spyOn(URL, "createObjectURL").mockImplementation(
     (blob) => `blob:${(blob as unknown as { slot: number }).slot}`,
   );
   vi.spyOn(HTMLImageElement.prototype, "decode").mockResolvedValue(undefined);
+  vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+  vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(1024);
+  vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(768);
+  vi.spyOn(HTMLImageElement.prototype, "currentSrc", "get").mockImplementation(function (
+    this: HTMLImageElement,
+  ) {
+    return this.src;
+  });
 });
 
 afterEach(() => {
@@ -178,6 +200,45 @@ describe("before and after", () => {
     const el = await comparing({ one_per_day: true, daily_time: "08:00" });
     expect(half(el, "left")).toBe(source(48));
     expect(at(el)).toBe(4 * DAY + 48);
+  });
+
+  it("takes the last picture when the oldest day has none near the time", async () => {
+    // The first day starts at noon, four hours after the wanted picture.
+    served = { ...INDEX, gaps: [[0, 72]] };
+    const el = await comparing({ one_per_day: true, daily_time: "08:00" });
+    expect(half(el, "left")).toBe(source(DAY + 48));
+
+    await press(el, ".compare-toggle");
+    for (let i = 0; i < 3; i++) await press(el, ".day-step");
+    expect(at(el)).toBe(DAY + 48);
+    await press(el, ".compare-toggle");
+    await vi.waitFor(() => expect(half(el, "right")).toBe(source(4 * DAY + 48)));
+  });
+
+  it("shows the newest frame as stored, and the live picture again afterwards", async () => {
+    const el = await mount();
+    await vi.waitFor(() => expect(shown(el)).toBe(LIVE));
+    expect(query(el, ".badge.live")).not.toBeNull();
+
+    await press(el, ".compare-toggle");
+    await vi.waitFor(() => expect(shown(el)).toBe(source(COUNT - 1)));
+    expect(query(el, ".now")!.getAttribute("aria-pressed")).toBe("false");
+
+    await press(el, ".compare-toggle");
+    await vi.waitFor(() => expect(shown(el)).toBe(LIVE));
+  });
+
+  it("holds a sharp frame when opened during fast playback", async () => {
+    served = { ...INDEX, sizes: [640, 1280], frame_size: [2560, 1440] };
+    vi.spyOn(window, "devicePixelRatio", "get").mockReturnValue(2);
+    const el = await mount({ speed: 32 });
+    await press(el, ".play");
+    fetched = [];
+    await press(el, ".compare-toggle");
+    await vi.waitFor(() => expect(half(el, "left") ?? half(el, "right")).toBeDefined());
+    const held = Number((half(el, "left") ?? half(el, "right"))!.slice("blob:".length));
+    expect(fetched).toContain(`${held}.webp?w=1280`);
+    await press(el, ".play");
   });
 
   it("says so on the side whose frame does not load", async () => {

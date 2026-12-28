@@ -18,7 +18,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { cardStyles } from "./card-styles";
 import { DEFAULTS, type NormalisedConfig, normaliseConfig, rowGraphHours, SPEEDS } from "./config";
 import { Coalescer } from "./coalesce";
-import { type Comparison, farDay, type Side, SIDES, splitAt } from "./compare";
+import { type Comparison, farDay, farEnd, type Side, SIDES, splitAt } from "./compare";
 import {
   CARD_TAG,
   CARD_VERSION,
@@ -1025,7 +1025,8 @@ export class WebcamTimelapseCard extends LitElement {
     this.warmedWindow = undefined;
     const position = this.snap(this.position);
     if (position !== this.position) this.goTo(position);
-    else if (this.loadedPosition !== undefined) this.warmWindow();
+    // Painted again even so: at the newest frame the live picture comes or goes.
+    else if (this.loadedPosition !== undefined) void this.swapInFrame();
   }
 
   private toggleDaily = (): void => this.setDaily(!this.daily);
@@ -1283,7 +1284,7 @@ export class WebcamTimelapseCard extends LitElement {
         | string
         | undefined,
     );
-    if (position >= this.index.count - 1 && live) {
+    if (this.endsLive && position >= this.index.count - 1 && live) {
       sources.push({ url: live, archived: false, width: null });
     }
     const archived = urlAt(this.index, position);
@@ -1310,14 +1311,18 @@ export class WebcamTimelapseCard extends LitElement {
    * smaller during fast playback, the frame as stored in full screen.
    */
   private get frameWidth(): Width {
+    return this.widthWhile(this.playing, this.scrubbing);
+  }
+
+  private widthWhile(playing: boolean, scrubbing: boolean): Width {
     return targetWidth({
       sizes: this.index.sizes ?? [],
       cssPixels: this.pictureCssWidth,
       pixelRatio: window.devicePixelRatio || 1,
-      playing: this.playing,
+      playing,
       speed: this.speed,
       fullscreen: this.showingFullscreen,
-      scrubbing: this.scrubbing,
+      scrubbing,
       storedWidth: this.index.frame_size?.[0] ?? null,
     });
   }
@@ -1596,26 +1601,26 @@ export class WebcamTimelapseCard extends LitElement {
   private toggleCompare = (): void => {
     if (this.comparison) {
       this.comparison = undefined;
+      void this.swapInFrame();
       return;
     }
     // One thing at a time on the picture: the crop window is dragged there too.
     if (this.exportOpen) this.toggleExport();
     this.split = 50;
-    const far = farDay(this.days, this.position);
-    // One day so far: compare with its first frame.
-    const position =
-      far === null
-        ? (nextPresent(this.playable, 0) ?? 0)
-        : this.daily
-          ? this.snap(far.day.from)
-          : sameTimeOn(this.index, this.present, far.day, this.position, this.timeZone);
+    // One picture per day, or one day so far: the picture at the other end.
+    const day = this.daily ? null : farDay(this.days, this.position);
+    const position = day
+      ? sameTimeOn(this.index, this.present, day, this.position, this.timeZone)
+      : (farEnd(this.playable, this.position) ?? this.position);
     const slot = slotAt(this.index, position);
     if (slot === null) return;
-    const side = far?.side ?? "left";
+    const side = position > this.position ? "right" : "left";
     this.comparison = {
       active: side === "left" ? "right" : "left",
       held: { [side]: { slot } },
     };
+    // The newest frame showed the live picture until now.
+    void this.swapInFrame();
     void this.stillFrame(slot).then((src) => {
       const held = this.comparison?.held[side];
       if (this.comparison && held?.slot === slot && held.src === undefined) {
@@ -1654,7 +1659,8 @@ export class WebcamTimelapseCard extends LitElement {
   private async stillFrame(slot: number): Promise<string | null> {
     const stored = urlAt(this.index, positionOf(this.index, slot));
     if (stored === null) return null;
-    const width = this.frameWidth;
+    // It stays, so not the smaller size that playback or a drag gets by with.
+    const width = this.widthWhile(false, false);
     const src =
       (await this.cacheFor(width).get(sizedUrl(stored, width))) ?? (await this.frames.get(stored));
     if (src === null) return null;
@@ -2109,8 +2115,16 @@ export class WebcamTimelapseCard extends LitElement {
       : localize(key, this.language, "{v}", replace);
   }
 
+  /**
+   * Whether the newest frame gives way to the camera's live picture. Not with
+   * one picture per day or a comparison: there a picture stands for its date.
+   */
+  private get endsLive(): boolean {
+    return !this.daily && this.comparison === undefined;
+  }
+
   private get atLive(): boolean {
-    return this.position >= this.index.count - 1;
+    return this.endsLive && this.position >= this.index.count - 1;
   }
 
   /** The archive in local days, recomputed only when the index changes. */
@@ -2128,9 +2142,12 @@ export class WebcamTimelapseCard extends LitElement {
     return this.daysCache.days;
   }
 
-  /** Whether the scrubber covers one day; with one picture per day it can't. */
+  /**
+   * Whether the scrubber covers one day. It can't with one picture per day,
+   * nor when captures are so far apart that a day has only one or two.
+   */
   private get oneDay(): boolean {
-    return this.config?.day_timeline === true && !this.daily;
+    return this.config?.day_timeline === true && !this.daily && this.index.step < 43_200;
   }
 
   /**

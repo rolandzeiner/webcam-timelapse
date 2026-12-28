@@ -207,7 +207,7 @@ Every option is also in the visual editor.
 | `title_size` | `small` | `small`, `medium` or `large` |
 | `show_name` | `true` | Show the camera's name above the picture when no `title` is set |
 | `autoplay` | `false` | Start playing when the card loads |
-| `day_timeline` | `true` | Scrub one day at a time, with a date picker and day arrows. `false` gives one scrubber across the whole archive |
+| `day_timeline` | `true` | Scrub one day at a time, with a date picker and day arrows. `false` gives one scrubber across the whole archive, and so does a capture every 12 or 24 hours |
 | `one_per_day` | `false` | Start with one picture per day instead of every frame. The calendar button on the card switches between the two |
 | `daily_time` | `"12:00"` | The time of day for one picture per day |
 | `loop` | `true` | At the end of the day (or the archive) start again from its first frame. The repeat button next to the speed changes it, and this browser remembers your choice per camera |

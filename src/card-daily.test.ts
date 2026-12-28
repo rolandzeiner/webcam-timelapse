@@ -186,6 +186,25 @@ describe("one picture per day", () => {
     expect(speed(el)).toBe("32×");
   });
 
+  it("is not live on the newest frame, which stands for its day", async () => {
+    // The last frame, 17:50, is the picture of its day.
+    const el = await mount({ daily_time: "17:50" });
+    expect(root(el).querySelector(".badge.live")).not.toBeNull();
+    await press(el, ".daily");
+    expect(at(el)).toBe(COUNT - 1);
+    expect(root(el).querySelector(".badge.live")).toBeNull();
+    expect(button(el, ".now").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it.each([86_400, 43_200])(
+    "covers the whole archive with a capture every %d seconds",
+    async (step) => {
+      served = { ...INDEX, step, count: 30, gaps: [], newest_slot: T0 + 29 * step };
+      const el = await mount({ day_timeline: true });
+      expect([scrubber(el).min, scrubber(el).max]).toEqual(["0", "29"]);
+    },
+  );
+
   it("leaves for the live picture", async () => {
     const el = await mount({ one_per_day: true });
     await press(el, ".now");

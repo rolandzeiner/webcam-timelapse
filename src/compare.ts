@@ -7,7 +7,7 @@
  * position, because positions shift when the oldest frames expire.
  */
 
-import { type ArchiveDay, dayAt, dayWithFrames } from "./days";
+import { type ArchiveDay, dayAt, dayWithFrames, windowEnds } from "./days";
 
 export type Side = "left" | "right";
 export const SIDES = ["left", "right"] as const satisfies readonly Side[];
@@ -34,18 +34,19 @@ export function splitAt(x: number, box: { left: number; width: number }): number
 }
 
 /**
- * What to put next to the picture on screen: the oldest day on the left, or
- * from the oldest day the newest one on the right. Null when the archive
- * has frames on fewer than two days.
+ * The day to put next to the picture on screen: the oldest one, or from
+ * there the newest. Null when the archive has frames on fewer than two days.
  */
-export function farDay(
-  days: readonly ArchiveDay[],
-  position: number,
-): { day: ArchiveDay; side: Side } | null {
+export function farDay(days: readonly ArchiveDay[], position: number): ArchiveDay | null {
   const first = dayWithFrames(days, 0, 1);
   const last = dayWithFrames(days, days.length - 1, -1);
   if (first < 0 || first === last) return null;
-  return dayAt(days, position) <= first
-    ? { day: days[last]!, side: "right" }
-    : { day: days[first]!, side: "left" };
+  return days[dayAt(days, position) <= first ? last : first]!;
+}
+
+/** The same among single pictures: the first one, or from there the last. */
+export function farEnd(present: Uint8Array, position: number): number | null {
+  const ends = windowEnds(present, 0, present.length - 1);
+  if (ends === null) return null;
+  return position > ends.first ? ends.first : ends.last;
 }

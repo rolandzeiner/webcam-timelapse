@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { farDay, splitAt } from "./compare";
+import { farDay, farEnd, splitAt } from "./compare";
 import type { ArchiveDay } from "./days";
 
 const day = (from: number, frames = 10): ArchiveDay => ({
@@ -23,18 +23,26 @@ describe("splitAt", () => {
 });
 
 describe("farDay", () => {
-  it("puts the oldest day with frames on the left", () => {
+  it("is the oldest day with frames", () => {
     const days = [day(0, 0), day(10), day(20), day(30)];
-    expect(farDay(days, 35)).toEqual({ day: days[1], side: "left" });
+    expect(farDay(days, 35)).toBe(days[1]);
   });
 
-  it("puts the newest on the right of the oldest day", () => {
+  it("is the newest from the oldest day", () => {
     const days = [day(0), day(10), day(20, 0)];
-    expect(farDay(days, 4)).toEqual({ day: days[1], side: "right" });
+    expect(farDay(days, 4)).toBe(days[1]);
   });
 
   it("is null with frames on one day only", () => {
     expect(farDay([day(0), day(10, 0)], 4)).toBeNull();
     expect(farDay([], 0)).toBeNull();
+  });
+});
+
+describe("farEnd", () => {
+  it("is the first picture, or from there the last", () => {
+    const present = Uint8Array.from([0, 1, 0, 1, 1, 0]);
+    expect([1, 3, 4].map((position) => farEnd(present, position))).toEqual([4, 1, 1]);
+    expect(farEnd(new Uint8Array(3), 1)).toBeNull();
   });
 });
