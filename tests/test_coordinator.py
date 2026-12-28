@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.webcam_timelapse import frame_store
 from custom_components.webcam_timelapse.const import (
@@ -786,7 +786,7 @@ async def test_a_storage_folder_inside_www_raises_a_repair(
     hass: HomeAssistant, mock_fetch: AsyncMock, tmp_path: Path
 ) -> None:
     """An entry saved before the forms refused www is flagged at setup."""
-    # PHACC's config dir is shared by every test; setup writes frames here.
+    # The test package's config dir is shared by every test; setup writes frames here.
     hass.config.config_dir = str(tmp_path)
     public = hass.config.path("www", "webcam")
     entry = make_entry(**{CONF_FRAMES_PATH: public})

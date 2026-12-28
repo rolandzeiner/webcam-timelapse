@@ -220,7 +220,7 @@ async def test_another_change_to_the_camera_does_not_reload(
 async def test_diagnostics_name_the_camera(
     hass: HomeAssistant, hass_client, get_image: AsyncMock
 ) -> None:
-    from pytest_homeassistant_custom_component.components.diagnostics import (
+    from pytest_homeassistant.components.diagnostics import (
         get_diagnostics_for_config_entry,
     )
 

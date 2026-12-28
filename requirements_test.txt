@@ -1,20 +1,13 @@
-# PHACC governs the test stack. It pins Home Assistant core and the whole
-# pytest toolchain with `==`, so anything it already pins is listed here
-# only if we need a constraint PHACC does not impose.
-pytest-homeassistant-custom-component>=0.13.375,<0.14
-# TEMPORARY cap. PHACC 0.13.375 patches habluetooth.util.recover_adapter,
-# which habluetooth 10 removed, so every test errors at setup. PHACC leaves
-# habluetooth unpinned (HA 2026.10.4 itself ships 7.1.2). Remove the cap
-# once a PHACC release works with habluetooth 10.
-habluetooth<10
-# PHACC requires Python >=3.14, so validate.yml's tests job tracks 3.14 in
-# lockstep; keep the two together when raising the PHACC floor.
-# No floors for pytest-asyncio / pytest-cov / pytest-timeout / syrupy.
-# PHACC pins all four with `==` (1.4.0 / 7.1.0 / 2.4.0 / 6.1.1 as of
-# 0.13.373), so a floor here can never bind: it either matches PHACC and
-# does nothing, or contradicts it and makes the install unresolvable.
-# pytest.ini's `timeout` setting and `--cov` still work: both plugins
-# arrive transitively via PHACC.
+# Home Assistant's own test package governs the test stack: one release per
+# Home Assistant version, which it pins along with most of the pytest plugins.
+# What it already pins is listed here only for a constraint it does not impose.
+# A floor and no cap, so CI tests on the Home Assistant users are getting.
+pytest-homeassistant>=2026.12.4
+# It needs Home Assistant's Python, 3.14 today, so validate.yml's tests job
+# moves with it.
+# The two plugins pytest.ini uses that it does not bring along:
+pytest-cov==7.1.0
+pytest-timeout==2.4.0
 # Linters/type-checkers are pinned EXACT (== not >=). ruff and mypy add or change
 # rules between releases, so a floating range lets an upstream release turn CI red
 # with no code change on your side — brutal on a nightly `schedule` run. Pin them,
@@ -29,10 +22,6 @@ habluetooth<10
 # to stay old, but to choose when you move.
 mypy==2.5.0
 ruff==0.17.8
-# pycares is no longer relevant: PHACC 0.13.329 pulls in HA core
-# 2026.5.0, which pins aiodns 4.x; aiodns 4 uses the pycares 5 API
-# natively (no more `ares_query_a_result` reference), so the
-# transitive resolver picks pycares 5.x without intervention.
 # The `camera` platform we ship imports homeassistant.components.camera,
 # which imports turbojpeg at module level. In production HA installs it from
 # camera's own manifest; the pytest env has no such resolution step, so it
@@ -40,7 +29,7 @@ ruff==0.17.8
 # collection.
 #
 # This pin MUST equal whatever `homeassistant/components/camera/manifest.json`
-# requires — currently PyTurboJPEG==1.8.3 on HA 2026.10. It tracks HA core, not
+# requires — currently PyTurboJPEG==1.8.3 on HA 2026.12. It tracks HA core, not
 # the newest release: testing against a decoder users never run defeats the
 # point of pinning it. Verify with:
 #   python -c "import json;print(json.load(open('.venv/lib/python3.14/site-packages/homeassistant/components/camera/manifest.json'))['requirements'])"

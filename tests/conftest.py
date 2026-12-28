@@ -15,8 +15,8 @@ import pytest
 from homeassistant.const import CONF_NAME, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
 from PIL import Image
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.syrupy import HomeAssistantSnapshotExtension
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.webcam_timelapse import frame_store
@@ -38,8 +38,6 @@ from custom_components.webcam_timelapse.const import (
 )
 from custom_components.webcam_timelapse.coordinator import WebcamTimelapseCoordinator
 from custom_components.webcam_timelapse.encode import encode_webp
-
-pytest_plugins = "pytest_homeassistant_custom_component"
 
 # Canonical entry-data shape used across the test suite. Individual tests
 # splat overrides via ``{**BASE_ENTRY_DATA, ...}``. Hoisting it here
@@ -148,10 +146,9 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 def mock_aiohttp_session() -> Generator[None]:
     """Stop pycares from starting its background DNS thread.
 
-    pytest-homeassistant-custom-component's verify_cleanup fixture asserts
-    no stray threads remain at teardown, and the resolver thread violates
-    that. Patching async_get_clientsession where each module imports it is
-    enough.
+    pytest-homeassistant's verify_cleanup fixture asserts no stray threads
+    remain at teardown, and the resolver thread violates that. Patching
+    async_get_clientsession where each module imports it is enough.
     """
     with (
         patch("custom_components.webcam_timelapse.coordinator.async_get_clientsession"),
@@ -164,12 +161,11 @@ def mock_aiohttp_session() -> Generator[None]:
 def isolate_frames_dir(tmp_path: Path) -> Generator[Path]:
     """Redirect the frame archive to a per-test temporary directory.
 
-    pytest-homeassistant-custom-component's `hass.config.config_dir` is a
-    fixed directory INSIDE site-packages, shared by every test and every
-    run. Left alone, the archive accumulates real frames across tests —
-    which shows up as retention and purge assertions failing on counts
-    from some earlier test, and as junk written into the installed
-    package. `Config.path` joins with the config dir, and joining an
+    pytest-homeassistant's `hass.config.config_dir` is a fixed directory,
+    `tests/testing_config`, shared by every test and every run. Left alone,
+    the archive accumulates real frames across tests, which shows up as
+    retention and purge assertions failing on counts from some earlier
+    test. `Config.path` joins with the config dir, and joining an
     absolute path just returns it, so pointing STORAGE_SUBDIR at a tmp
     directory redirects everything while still exercising the real path
     resolution. Patched in both modules that imported the name.

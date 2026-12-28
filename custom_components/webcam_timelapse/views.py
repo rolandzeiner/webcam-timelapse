@@ -178,9 +178,9 @@ class FrameView(HomeAssistantView):
 def async_register_frame_view(hass: HomeAssistant) -> None:
     """Register the frame view, once per process from ``async_setup``.
 
-    ``http`` is only an after-dependency, and pytest-homeassistant-custom-
-    component doesn't set it up unless a test asks for it, so a missing
-    ``hass.http`` is skipped rather than crashed on.
+    ``http`` is only an after-dependency, and the test package
+    doesn't set it up unless a test asks for it, so a missing ``hass.http``
+    is skipped rather than crashed on.
     """
     if getattr(hass, "http", None) is None:
         _LOGGER.debug("http component not available; skipping frame view")
