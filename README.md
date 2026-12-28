@@ -10,7 +10,7 @@ Keep a webcam's history and scroll back through it. Home Assistant saves a pictu
 
 ## Features
 
-- Captures any still-image URL or any camera that is already in Home Assistant, from every minute to once a day, and keeps the frames for up to a year or a set size.
+- Captures any still-image URL or Home Assistant camera, from every minute to once a day, and keeps the frames for up to a year or a set size.
 - Plays the archive back on a card at up to 64×, a day at a time, on repeat or full screen with zoom.
 - Shows sensor readings and sparklines over the picture, each with the value in effect at that frame.
 - Switches lights on for each capture, or captures only between two clock times, for a scene that is dark at night.
