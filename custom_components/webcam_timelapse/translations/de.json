@@ -43,12 +43,14 @@
               "active_hours": "Nur zu aktiven Zeiten aufnehmen",
               "active_sun": "Sonnenaufgang bis Sonnenuntergang",
               "active_start": "Von",
+              "capture_start": "Aufnahmezeit (UTC)",
               "active_end": "Bis"
             },
             "data_description": {
               "active_hours": "Aus lassen, um rund um die Uhr aufzunehmen. Einschalten für eine Kamera, die nachts nichts zeigt: keine dunklen Bilder, weniger Speicher.",
               "active_sun": "Nimmt auf, solange am Standort deines Zuhauses die Sonne über dem Horizont steht. So wandert das Fenster mit den Jahreszeiten; Von und Bis werden ignoriert.",
               "active_start": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ein Zeitraum über Mitternacht, etwa 22:00 bis 06:00, funktioniert.",
+              "capture_start": "Gilt für Intervalle über einer Stunde. Bei 24 Stunden wird täglich zur gewählten Uhrzeit in UTC aufgenommen.",
               "active_end": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ab dieser Uhrzeit werden bis zum nächsten Beginn keine Bilder gespeichert."
             }
           },
@@ -100,12 +102,14 @@
               "active_hours": "Nur zu aktiven Zeiten aufnehmen",
               "active_sun": "Sonnenaufgang bis Sonnenuntergang",
               "active_start": "Von",
+              "capture_start": "Aufnahmezeit (UTC)",
               "active_end": "Bis"
             },
             "data_description": {
               "active_hours": "Aus lassen, um rund um die Uhr aufzunehmen. Einschalten für eine Kamera, die nachts nichts zeigt: keine dunklen Bilder, weniger Speicher.",
               "active_sun": "Nimmt auf, solange am Standort deines Zuhauses die Sonne über dem Horizont steht. So wandert das Fenster mit den Jahreszeiten; Von und Bis werden ignoriert.",
               "active_start": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ein Zeitraum über Mitternacht, etwa 22:00 bis 06:00, funktioniert.",
+              "capture_start": "Gilt für Intervalle über einer Stunde. Bei 24 Stunden wird täglich zur gewählten Uhrzeit in UTC aufgenommen.",
               "active_end": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ab dieser Uhrzeit werden bis zum nächsten Beginn keine Bilder gespeichert."
             }
           },
@@ -191,12 +195,14 @@
               "active_hours": "Nur zu aktiven Zeiten aufnehmen",
               "active_sun": "Sonnenaufgang bis Sonnenuntergang",
               "active_start": "Von",
+              "capture_start": "Aufnahmezeit (UTC)",
               "active_end": "Bis"
             },
             "data_description": {
               "active_hours": "Aus lassen, um rund um die Uhr aufzunehmen. Einschalten für eine Kamera, die nachts nichts zeigt: keine dunklen Bilder, weniger Speicher.",
               "active_sun": "Nimmt auf, solange am Standort deines Zuhauses die Sonne über dem Horizont steht. So wandert das Fenster mit den Jahreszeiten; Von und Bis werden ignoriert.",
               "active_start": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ein Zeitraum über Mitternacht, etwa 22:00 bis 06:00, funktioniert.",
+              "capture_start": "Gilt für Intervalle über einer Stunde. Bei 24 Stunden wird täglich zur gewählten Uhrzeit in UTC aufgenommen.",
               "active_end": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ab dieser Uhrzeit werden bis zum nächsten Beginn keine Bilder gespeichert."
             }
           },
@@ -268,7 +274,12 @@
         "15": "Alle 15 Minuten",
         "20": "Alle 20 Minuten",
         "30": "Alle 30 Minuten",
-        "60": "Jede Stunde"
+        "60": "Jede Stunde",
+        "120": "Alle 2 Stunden",
+        "240": "Alle 4 Stunden",
+        "360": "Alle 6 Stunden",
+        "720": "Alle 12 Stunden",
+        "1440": "Alle 24 Stunden"
       }
     },
     "max_width": {

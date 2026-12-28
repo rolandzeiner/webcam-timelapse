@@ -54,6 +54,7 @@ from .const import (
     CONF_ACTIVE_SUN,
     CONF_CAPTURE_INTERVAL,
     CONF_CAPTURE_LIGHTS,
+    CONF_CAPTURE_START,
     CONF_FRAMES_PATH,
     CONF_LIGHT_SETTLE,
     CONF_LIGHTS_MODE,
@@ -71,6 +72,7 @@ from .const import (
     DEFAULT_ACTIVE_END,
     DEFAULT_ACTIVE_START,
     DEFAULT_CAPTURE_INTERVAL,
+    DEFAULT_CAPTURE_START,
     DEFAULT_LIGHT_SETTLE,
     DEFAULT_LIGHTS_WINDOW_END,
     DEFAULT_LIGHTS_WINDOW_START,
@@ -243,10 +245,6 @@ def _build_schema(
             default=str(defaults.get(CONF_CAPTURE_INTERVAL, DEFAULT_CAPTURE_INTERVAL)),
         )
     ] = SelectSelector(
-        # A select, not a free number. Every option divides 60 exactly,
-        # which is what keeps captures on a clean wall-clock grid — the
-        # invariant the on-disk slot naming and the card's index both rest
-        # on. Making it structural beats a validator someone can relax.
         SelectSelectorConfig(
             options=[str(minutes) for minutes in ALLOWED_CAPTURE_INTERVALS],
             mode=SelectSelectorMode.DROPDOWN,
@@ -344,6 +342,10 @@ def _build_schema(
     active = bool(defaults.get(CONF_ACTIVE_HOURS, False))
     schedule_schema = vol.Schema(
         {
+            vol.Required(
+                CONF_CAPTURE_START,
+                default=defaults.get(CONF_CAPTURE_START, DEFAULT_CAPTURE_START),
+            ): TimeSelector(),
             vol.Required(CONF_ACTIVE_HOURS, default=active): BooleanSelector(),
             vol.Required(
                 CONF_ACTIVE_SUN, default=bool(defaults.get(CONF_ACTIVE_SUN, False))
@@ -475,6 +477,7 @@ def _build_entry_data(flat: dict[str, Any]) -> dict[str, Any]:
         CONF_NAME: flat[CONF_NAME].strip(),
         CONF_URL: flat[CONF_URL].strip(),
         CONF_CAPTURE_INTERVAL: int(flat[CONF_CAPTURE_INTERVAL]),
+        CONF_CAPTURE_START: str(flat.get(CONF_CAPTURE_START) or DEFAULT_CAPTURE_START),
         CONF_RETENTION_DAYS: int(flat[CONF_RETENTION_DAYS]),
         CONF_MAX_SIZE_GB: float(flat.get(CONF_MAX_SIZE_GB) or 0),
         CONF_MAX_WIDTH: int(flat.get(CONF_MAX_WIDTH, DEFAULT_MAX_WIDTH)),

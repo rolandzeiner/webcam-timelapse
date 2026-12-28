@@ -59,6 +59,7 @@ USER_AGENT: Final = (
 # options would silently outrank a later reauth. `async_migrate_entry`
 # strips them from entries written before minor version 2.
 CONNECTION_KEYS: Final = (CONF_URL, CONF_VERIFY_SSL, CONF_USERNAME, CONF_PASSWORD)
+CONF_CAPTURE_START: Final = "capture_start"
 CONF_CAPTURE_INTERVAL: Final = "capture_interval"
 CONF_RETENTION_DAYS: Final = "retention_days"
 # Per camera: an archive size cap next to the keep-days retention; 0 = none.
@@ -128,19 +129,29 @@ DEFAULT_LIGHT_SETTLE: Final = 3
 DEFAULT_LIGHTS_MODE: Final = LIGHTS_MODE_ALWAYS
 DEFAULT_LIGHTS_WINDOW_START: Final = "20:00:00"
 DEFAULT_LIGHTS_WINDOW_END: Final = "06:00:00"
+DEFAULT_CAPTURE_START: Final = "12:00:00"
 DEFAULT_ACTIVE_START: Final = "06:00:00"
 DEFAULT_ACTIVE_END: Final = "22:00:00"
 
 # --- Bounds ---------------------------------------------------------------
 
-# Every allowed interval divides 60 exactly. That is what lets capture run
-# on a wall-clock grid via async_track_time_change(minute=[0,10,20,...]),
-# which in turn makes every frame timestamp a deterministic slot — the
-# invariant the whole on-disk layout and the card's index rest on. A free
-# integer (7, say) would drift across the hour and break it, so the
-# constraint is structural (a select) rather than a validator someone can
-# later relax.
-ALLOWED_CAPTURE_INTERVALS: Final[tuple[int, ...]] = (1, 2, 3, 5, 10, 15, 20, 30, 60)
+# Short intervals divide an hour. Longer intervals divide a UTC day.
+ALLOWED_CAPTURE_INTERVALS: Final[tuple[int, ...]] = (
+    1,
+    2,
+    3,
+    5,
+    10,
+    15,
+    20,
+    30,
+    60,
+    120,
+    240,
+    360,
+    720,
+    1440,
+)
 
 # Capture fires between these seconds past the minute, on a second that is
 # fixed per config entry (coordinator.capture_second_for).

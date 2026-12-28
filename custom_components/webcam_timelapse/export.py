@@ -341,10 +341,11 @@ def _plan(
     options: ExportOptions,
     output_dir: Path,
     name: str,
+    grid_offset: int = 0,
 ) -> _Plan:
     """Pick the frames and the output file. Blocking; run in the executor."""
     archive, _off_grid = frame_store.partition_grid(
-        frame_store.scan_slots(frames_dir), step
+        frame_store.scan_slots(frames_dir), step, grid_offset
     )
     slots = [
         slot
@@ -1006,7 +1007,13 @@ class VideoExporter:
         name = output_dir.name
 
         plan = await hass.async_add_executor_job(
-            _plan, frames_dir, coordinator.step, options, output_dir, name
+            _plan,
+            frames_dir,
+            coordinator.step,
+            options,
+            output_dir,
+            name,
+            coordinator.grid_offset,
         )
         # _plan creates the folder before it picks the file name.
         self._folder_exists = True

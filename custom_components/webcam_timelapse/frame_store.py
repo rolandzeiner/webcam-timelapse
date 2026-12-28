@@ -33,19 +33,9 @@ _TMP_SUFFIX: Final = ".tmp"
 SIZES_DIR: Final = "sizes"
 
 
-def slot_for(timestamp: float, step: int) -> int:
-    """Snap an epoch timestamp onto the capture grid.
-
-    Rounds to the *nearest* multiple of ``step`` rather than flooring.
-    Capture fires a few seconds past the intended minute so the camera has
-    finished writing, and flooring would push every frame into the
-    previous slot. Rounding also keeps the grid uniform in timezones whose
-    UTC offset is not a whole hour (a 60-minute interval in UTC+05:30
-    fires at :30 past the UTC hour); the resulting grid is offset from UTC
-    midnight but still has exactly ``step`` between consecutive slots,
-    which is all the index and the card require.
-    """
-    return round(timestamp / step) * step
+def slot_for(timestamp: float, step: int, offset: int = 0) -> int:
+    """Snap a timestamp to the nearest slot on the offset capture grid."""
+    return round((timestamp - offset) / step) * step + offset
 
 
 def frame_path(frames_dir: Path, slot: int) -> Path:
@@ -226,27 +216,26 @@ def prune(frames_dir: Path, slots: list[int], cutoff: int) -> list[int]:
     return removed
 
 
-def partition_grid(slots: list[int], step: int) -> tuple[list[int], list[int]]:
+def partition_grid(
+    slots: list[int], step: int, offset: int = 0
+) -> tuple[list[int], list[int]]:
     """Split stored slots into (on-grid, off-grid) for the given step.
 
-    ``slot_for`` always returns a multiple of ``step``, so a frame belongs
-    to the current grid exactly when ``slot % step == 0``.
+    ``slot_for`` always returns a timestamp on the grid, so a frame belongs
+    to it when ``(slot - offset) % step == 0``.
 
-    Off-grid frames appear when the user changes the capture interval on
-    an existing archive. Going *finer* is harmless — 600 is a multiple of
-    60, so ten-minute frames stay addressable on a one-minute grid, they
-    just show up with gaps between them. Going *coarser* is not: a frame
-    at :01 past the hour has no position on a ten-minute grid, and the
-    dense ``t0 + i * step`` addressing the card relies on cannot reach it.
+    Changes to the interval or start time can leave archived slots outside
+    the current grid. The card's dense ``t0 + i * step`` addressing cannot
+    reach those slots.
     """
     on_grid: list[int] = []
     off_grid: list[int] = []
     for slot in slots:
-        (on_grid if slot % step == 0 else off_grid).append(slot)
+        (on_grid if (slot - offset) % step == 0 else off_grid).append(slot)
     return on_grid, off_grid
 
 
-def build_index(slots: list[int], step: int) -> dict[str, Any]:
+def build_index(slots: list[int], step: int, offset: int = 0) -> dict[str, Any]:
     """Describe the archive as a dense grid plus run-length-encoded gaps.
 
     The card addresses frames by grid position, deriving each URL as
@@ -261,7 +250,7 @@ def build_index(slots: list[int], step: int) -> dict[str, Any]:
     ``count`` too small and silently strands frames at positions the card
     can never address.
     """
-    slots, _off_grid = partition_grid(slots, step)
+    slots, _off_grid = partition_grid(slots, step, offset)
     if not slots:
         return {"t0": None, "count": 0, "gaps": []}
 

@@ -10,7 +10,7 @@ Keep a webcam's history and scroll back through it. Home Assistant fetches one i
 
 ## Features
 
-- Captures any still-image URL every 1 to 60 minutes and keeps the frames for up to a year, or up to a size you set.
+- Captures any still-image URL at intervals from one minute to 24 hours and keeps the frames for up to a year, or up to a size you set.
 - Plays the archive back on a card at up to 64×, a day at a time, on repeat or full screen with zoom.
 - Shows sensor readings and sparklines over the picture, each with the value in effect at that frame.
 - Switches lights on for each capture, or captures only between two clock times, for a scene that is dark at night.
@@ -63,7 +63,7 @@ Add as many cameras as you like. Each one is its own entry with its own archive.
 |---|---|---|
 | Name | Webcam | Names the device and its entities |
 | Image URL | — | The picture to fetch. `http` and `https` only |
-| Capture every | 10 min | 1, 2, 3, 5, 10, 15, 20, 30 or 60 minutes |
+| Capture every | 10 min | 1, 2, 3, 5, 10, 15, 20 or 30 minutes, or 1, 2, 4, 6, 12 or 24 hours |
 | Keep frames for | 14 days | Older frames are deleted automatically. 0 to 365 days; `0` keeps them until *Maximum archive size* or the disk space rule removes the oldest |
 | Maximum archive size | 0 (no limit) | Once the archive is larger, its oldest frames are deleted, even before they are as old as *Keep frames for* |
 | Resize to | 1024 px | Frames are scaled down to this width. Narrower images are left alone |
@@ -372,6 +372,8 @@ Three things differ from the card on purpose:
 ## Data updates
 
 Captures run on the **wall clock**, not on a timer from when Home Assistant started. At a ten-minute interval, frames land at :00, :10, :20 and so on. That fixed grid lets the card address frames by position and jump straight to any moment.
+
+For a year-long timelapse, set **Capture every** to **Every 24 hours** and choose a **Capture start time (UTC)** under **Schedule**. Set **Keep frames for** to 365 days, or to 0 for no age limit. Intervals longer than one hour repeat from the chosen UTC time, so the local time of a capture can shift when daylight saving time changes. If you use active hours, make sure the capture falls within the window throughout the year.
 
 The picture is fetched 5 to 29 seconds past the minute, so a camera that publishes on the minute has finished writing. Each camera gets its own second in that range and keeps it. The second differs between installations, so people watching the same public webcam don't all fetch it at once.
 
