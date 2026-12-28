@@ -22,6 +22,7 @@ from custom_components.webcam_timelapse.const import (
     CAPTURE_SECOND_MAX,
     CAPTURE_SECOND_MIN,
     CONF_CAPTURE_INTERVAL,
+    CONF_CAPTURE_START,
     CONF_FRAMES_PATH,
     CONF_RETENTION_DAYS,
     DOMAIN,
@@ -178,7 +179,9 @@ async def test_two_entries_fetch_the_same_camera_on_their_own_seconds(
     assert late.runtime_data.data["newest_slot"] == slot
 
 
-@pytest.mark.parametrize("interval", ALLOWED_CAPTURE_INTERVALS)
+@pytest.mark.parametrize(
+    "interval", [interval for interval in ALLOWED_CAPTURE_INTERVALS if interval <= 60]
+)
 @pytest.mark.parametrize(
     ("time_zone", "minutes"),
     [
@@ -211,6 +214,27 @@ async def test_latest_capture_second_lands_in_the_slot_the_earliest_does(
     grid = (BASE + dt.timedelta(minutes=minutes)).timestamp()
     expected = frame_store.slot_for(grid + CAPTURE_SECOND_MIN, coordinator.step)
     assert frame_store.scan_slots(coordinator.frames_dir) == [expected]
+
+
+async def test_daily_capture_uses_configured_utc_time(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    await hass.config.async_set_time_zone("Asia/Kathmandu")
+    freezer.move_to(BASE)
+    entry = make_entry(**{CONF_CAPTURE_INTERVAL: 1440, CONF_CAPTURE_START: "12:45:00"})
+    assert await setup_entry(hass, entry)
+    coordinator = entry.runtime_data
+
+    await fire_tick(hass, freezer, 44)
+    mock_fetch.assert_not_called()
+    await fire_tick(hass, freezer, 45)
+    mock_fetch.return_value = fresh_result(make_jpeg(seed=9))
+    await fire_tick(hass, freezer, 45 + 1440)
+
+    first = int((BASE + dt.timedelta(minutes=45)).timestamp())
+    assert mock_fetch.call_count == 2
+    assert frame_store.scan_slots(coordinator.frames_dir) == [first, first + 86400]
+    assert coordinator.data["index"] == {"t0": first, "count": 2, "gaps": []}
 
 
 async def test_a_tick_that_runs_late_still_lands_in_its_own_minute(

@@ -43,12 +43,14 @@
               "active_hours": "Only capture during active hours",
               "active_sun": "Sunrise to sunset",
               "active_start": "From",
+              "capture_start": "Capture start time (UTC)",
               "active_end": "To"
             },
             "data_description": {
               "active_hours": "Leave it off to capture around the clock. Turn it on for a camera that shows nothing at night: no dark frames, less disk.",
               "active_sun": "Captures while the sun is up at your home's location, so the window moves with the seasons. From and To are ignored.",
               "active_start": "Ignored while “Sunrise to sunset” is on. A window across midnight, such as 22:00 to 06:00, works.",
+              "capture_start": "Applies to intervals longer than one hour. For a 24-hour interval, captures run daily at this UTC time.",
               "active_end": "Ignored while “Sunrise to sunset” is on. From this time on no frames are saved until the next start."
             }
           },
@@ -100,12 +102,14 @@
               "active_hours": "Only capture during active hours",
               "active_sun": "Sunrise to sunset",
               "active_start": "From",
+              "capture_start": "Capture start time (UTC)",
               "active_end": "To"
             },
             "data_description": {
               "active_hours": "Leave it off to capture around the clock. Turn it on for a camera that shows nothing at night: no dark frames, less disk.",
               "active_sun": "Captures while the sun is up at your home's location, so the window moves with the seasons. From and To are ignored.",
               "active_start": "Ignored while “Sunrise to sunset” is on. A window across midnight, such as 22:00 to 06:00, works.",
+              "capture_start": "Applies to intervals longer than one hour. For a 24-hour interval, captures run daily at this UTC time.",
               "active_end": "Ignored while “Sunrise to sunset” is on. From this time on no frames are saved until the next start."
             }
           },
@@ -191,12 +195,14 @@
               "active_hours": "Only capture during active hours",
               "active_sun": "Sunrise to sunset",
               "active_start": "From",
+              "capture_start": "Capture start time (UTC)",
               "active_end": "To"
             },
             "data_description": {
               "active_hours": "Leave it off to capture around the clock. Turn it on for a camera that shows nothing at night: no dark frames, less disk.",
               "active_sun": "Captures while the sun is up at your home's location, so the window moves with the seasons. From and To are ignored.",
               "active_start": "Ignored while “Sunrise to sunset” is on. A window across midnight, such as 22:00 to 06:00, works.",
+              "capture_start": "Applies to intervals longer than one hour. For a 24-hour interval, captures run daily at this UTC time.",
               "active_end": "Ignored while “Sunrise to sunset” is on. From this time on no frames are saved until the next start."
             }
           },
@@ -268,7 +274,12 @@
         "15": "Every 15 minutes",
         "20": "Every 20 minutes",
         "30": "Every 30 minutes",
-        "60": "Every hour"
+        "60": "Every hour",
+        "120": "Every 2 hours",
+        "240": "Every 4 hours",
+        "360": "Every 6 hours",
+        "720": "Every 12 hours",
+        "1440": "Every 24 hours"
       }
     },
     "max_width": {
