@@ -4,6 +4,7 @@ import { DEFAULTS, normaliseConfig } from "./config";
 import { GROUP_FIELDS, GROUPS, groupSummary, rowSchema, TOP_FIELDS } from "./editor-fields";
 import de from "./localize/languages/de.json";
 import en from "./localize/languages/en.json";
+import nl from "./localize/languages/nl.json";
 import type { WebcamTimelapseCardConfig } from "./types";
 
 const config = (extra: Partial<WebcamTimelapseCardConfig> = {}): WebcamTimelapseCardConfig => ({
@@ -57,10 +58,11 @@ describe("editor fields", () => {
     expect(window.visible?.(off)).toBe(false);
   });
 
-  it("names every group in both languages", () => {
+  it("names every group in every language", () => {
     for (const { id } of GROUPS) {
       expect(en.editor.groups[id as keyof typeof en.editor.groups], id).toBeTruthy();
       expect(de.editor.groups[id as keyof typeof de.editor.groups], id).toBeTruthy();
+      expect(nl.editor.groups[id as keyof typeof nl.editor.groups], id).toBeTruthy();
     }
     expect(Object.keys(de.editor.summary).toSorted()).toEqual(
       Object.keys(en.editor.summary).toSorted(),

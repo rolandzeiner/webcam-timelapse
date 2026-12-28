@@ -494,6 +494,13 @@ describe("formatting", () => {
     expect(formatStamp(slot, VIENNA, "de-AT")).toContain("12:30");
   });
 
+  it("names the timezone only when asked, following daylight saving", () => {
+    const winter = Math.floor(new Date("2026-12-01T10:30:00Z").getTime() / 1000);
+    expect(formatStamp(slot, VIENNA, "de-AT")).not.toMatch(/MESZ|GMT/);
+    expect(formatStamp(slot, VIENNA, "de-AT", true)).toMatch(/12:30.*(MESZ|GMT\+2)/);
+    expect(formatStamp(winter, VIENNA, "de-AT", true)).toMatch(/11:30.*(MEZ|GMT\+1)/);
+  });
+
   it("formats a compact clock", () => {
     expect(formatClock(slot, VIENNA, "de-AT")).toBe("12:30");
   });

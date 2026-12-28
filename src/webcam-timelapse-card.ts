@@ -24,6 +24,7 @@ import {
   WS_EXPORT_CANCEL,
   WS_EXPORT_START,
   WS_EXPORT_SUBSCRIBE,
+  MAX_INDEX_POLL_SECONDS,
   WS_INDEX,
   WS_LUMA,
   WS_RESOLVE_MEDIA,
@@ -714,8 +715,11 @@ export class WebcamTimelapseCard extends LitElement {
   private scheduleIndexRefresh(): void {
     if (this.indexTimer) window.clearTimeout(this.indexTimer);
     // Align to the capture cadence plus jitter, so several open dashboards
-    // do not all ask at the same instant.
-    const delay = this.index.step * 1000 + Math.random() * 15000;
+    // do not all ask at the same instant. Capped, because the wait starts
+    // when the card loads and not at a capture: a card left open on a daily
+    // interval would otherwise show a new frame up to a day late.
+    const seconds = Math.min(this.index.step, MAX_INDEX_POLL_SECONDS);
+    const delay = seconds * 1000 + Math.random() * 15000;
     this.indexTimer = window.setTimeout(() => void this.refreshIndex(), delay);
   }
 
@@ -2278,7 +2282,7 @@ export class WebcamTimelapseCard extends LitElement {
       ? this.t("badge.live")
       : slot === null
         ? ""
-        : formatStamp(slot, this.timeZone, this.language);
+        : formatStamp(slot, this.timeZone, this.language, this.config?.show_timezone);
     caption.textContent = [name, when].filter(Boolean).join(" · ");
   }
 
@@ -2440,7 +2444,7 @@ export class WebcamTimelapseCard extends LitElement {
           slot !== null
             ? html`<div class="stamp">
               <time datetime=${new Date(slot * 1000).toISOString()}>
-                ${formatStamp(slot, this.timeZone, this.language)}
+                ${formatStamp(slot, this.timeZone, this.language, this.config?.show_timezone)}
               </time>
             </div>`
             : nothing

@@ -20,3 +20,6 @@ export const WS_EXPORT_SUBSCRIBE = "webcam_timelapse/export/subscribe";
 export const WS_EXPORT_CANCEL = "webcam_timelapse/export/cancel";
 /** Home Assistant's own command for turning a media id into a URL. */
 export const WS_RESOLVE_MEDIA = "media_source/resolve_media";
+
+/** The longest an open card waits before it asks for new frames. */
+export const MAX_INDEX_POLL_SECONDS = 600;

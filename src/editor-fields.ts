@@ -79,6 +79,7 @@ export const GROUP_FIELDS: Record<PlainGroup, readonly EditorField[]> = {
     { name: "day_timeline", selector: { boolean: {} } },
     { name: "show_dayticks", selector: { boolean: {} } },
     { name: "show_sun", selector: { boolean: {} } },
+    { name: "show_timezone", selector: { boolean: {} } },
   ],
   playback: [
     {

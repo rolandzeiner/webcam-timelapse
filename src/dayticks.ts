@@ -364,7 +364,12 @@ export function timeTicks(
 }
 
 /** "Sa 01.08., 12:30" — announced by the scrubber via aria-valuetext. */
-export function formatStamp(slot: number, timeZone: string, language: string): string {
+export function formatStamp(
+  slot: number,
+  timeZone: string,
+  language: string,
+  showZone = false,
+): string {
   return formatter(language, {
     timeZone,
     weekday: "short",
@@ -372,6 +377,8 @@ export function formatStamp(slot: number, timeZone: string, language: string): s
     month: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+    // "MEZ", or "GMT+1" where the language has no short name for the zone.
+    ...(showZone ? { timeZoneName: "short" as const } : {}),
   }).format(new Date(slot * 1000));
 }
 

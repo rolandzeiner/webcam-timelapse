@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import "./webcam-timelapse-card";
-import { CARD_TAG, CARD_VERSION, WS_INDEX } from "./const";
+import { CARD_TAG, CARD_VERSION, MAX_INDEX_POLL_SECONDS, WS_INDEX } from "./const";
 import type { FrameIndex } from "./frames";
 import type { HomeAssistant } from "./types";
 
@@ -38,12 +38,12 @@ const INDEX: FrameIndex = {
 
 /** Every answer arrives on a zero-delay timer, so a test decides whether
  *  it lands before or after the card is removed. */
-function hass(): HomeAssistant {
+function hass(index: FrameIndex = INDEX): HomeAssistant {
   const callWS = vi.fn(
     (msg: { type: string }) =>
       new Promise((resolve) => {
         setTimeout(() => {
-          if (msg.type === WS_INDEX) resolve(INDEX);
+          if (msg.type === WS_INDEX) resolve(index);
           else if (msg.type === "webcam_timelapse/card_version") resolve({ version: CARD_VERSION });
           else resolve({ luma: [] });
         }, 0);
@@ -94,6 +94,15 @@ describe("frame index polling", () => {
     await advance(el, 2 * INTERVAL_MS);
     expect(indexCalls(h)).toBe(before);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not wait a whole day for the next frame of a daily archive", async () => {
+    const h = hass({ ...INDEX, step: 86_400 });
+    const el = await mount(h);
+    await advance(el, 0);
+    const before = indexCalls(h);
+    await advance(el, MAX_INDEX_POLL_SECONDS * 1000 + 15_000);
+    expect(indexCalls(h)).toBe(before + 1);
   });
 
   it("starts again when the card comes back", async () => {

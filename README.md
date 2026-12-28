@@ -10,7 +10,7 @@ Keep a webcam's history and scroll back through it. Home Assistant fetches one i
 
 ## Features
 
-- Captures any still-image URL at intervals from one minute to 24 hours and keeps the frames for up to a year, or up to a size you set.
+- Captures any still-image URL, from every minute to once a day, and keeps the frames for up to a year or a set size.
 - Plays the archive back on a card at up to 64×, a day at a time, on repeat or full screen with zoom.
 - Shows sensor readings and sparklines over the picture, each with the value in effect at that frame.
 - Switches lights on for each capture, or captures only between two clock times, for a scene that is dark at night.
@@ -74,6 +74,7 @@ Add as many cameras as you like. Each one is its own entry with its own archive.
 | Username / Password | — | For a camera behind HTTP basic authentication |
 | Only capture during active hours | off | Capture only between the two times below, or from sunrise to sunset |
 | Sunrise to sunset | off | Follow the sun at your home's location instead of the two times |
+| Capture start time (UTC) | 12:00 | Only for intervals longer than one hour: the time in UTC they repeat from. At 24 hours, the time of the daily capture |
 | From / To | 06:00 / 22:00 | The active hours. They may cross midnight. Ignored with *Sunrise to sunset* on |
 | Lights to switch on | — | Lights and switches to turn on for each capture |
 | Wait before capturing | 3 s | How long the lights are on before the frame is fetched. 0 to 30 s |
@@ -94,7 +95,7 @@ A camera that shows nothing at night, such as a ski slope or a shop front, fills
 
 Turn on **Sunrise to sunset** as well, and the camera captures while the sun is up at your home's location instead. The window then moves with the seasons by itself, and the two times are ignored. Home Assistant's form can't grey them out, so they stay visible.
 
-- **The times are your home's clock time**, so they follow daylight saving time. A window across midnight, such as 22:00 to 06:00, works.
+- **From and To are your home's clock time**, so they follow daylight saving time. *Capture start time* is in UTC and doesn't. A window across midnight, such as 22:00 to 06:00, works.
 - **It isn't a pause.** The camera stays online and its live view keeps updating; only the scheduled captures outside the window are skipped. `capture_now` still captures at any time.
 - **The skipped hours show as gaps** on the card's timeline, like any other stretch without frames.
 
@@ -171,7 +172,7 @@ Each camera creates one device with these entities:
 
 Each takes an `entry_id`, which the UI offers as a picker.
 
-**`capture_now` won't overwrite an existing frame.** A frame you already have can't be fetched from the camera again, so the action refuses instead of destroying history.
+**`capture_now` won't overwrite an existing frame.** A frame you already have can't be fetched from the camera again, so the action refuses instead of destroying history. A frame is filed under the nearest capture time. At intervals longer than one hour it goes under the last capture time that has passed, so the action only saves a frame there if that capture was missed.
 
 **Pausing keeps the schedule**, so resuming lands on the same capture times as before.
 
@@ -210,6 +211,7 @@ Every option is also in the visual editor.
 | `show_dayticks` | `true` | Show day markers on the scrubber |
 | `show_graph` | `true` | Show sparklines for rows with `graph: true` |
 | `show_sun` | `false` | Shade night behind the charts and the scrubber |
+| `show_timezone` | `false` | Add the timezone to the date and time on the picture. The card always shows Home Assistant's timezone, not the browser's |
 | `graph_hours` | `24` | Window of each sparkline in hours, centred on the playhead |
 | `deflicker` | `50` | Smooth cloud flicker, 0 to 100. `0` turns it off |
 | `show_export` | `true` | Show the **Export video** button in the player bar |
@@ -373,7 +375,7 @@ Three things differ from the card on purpose:
 
 Captures run on the **wall clock**, not on a timer from when Home Assistant started. At a ten-minute interval, frames land at :00, :10, :20 and so on. That fixed grid lets the card address frames by position and jump straight to any moment.
 
-For a year-long timelapse, set **Capture every** to **Every 24 hours** and choose a **Capture start time (UTC)** under **Schedule**. Set **Keep frames for** to 365 days, or to 0 for no age limit. Intervals longer than one hour repeat from the chosen UTC time, so the local time of a capture can shift when daylight saving time changes. If you use active hours, make sure the capture falls within the window throughout the year.
+For a year-long timelapse, set **Capture every** to **Every 24 hours** and choose a **Capture start time (UTC)** under **Active hours**. Set **Keep frames for** to 365 days, or to 0 for no age limit. Intervals longer than one hour repeat from the chosen UTC time, so the local time of a capture can shift when daylight saving time changes. If you use active hours, make sure the capture falls within the window throughout the year.
 
 The picture is fetched 5 to 29 seconds past the minute, so a camera that publishes on the minute has finished writing. Each camera gets its own second in that range and keeps it. The second differs between installations, so people watching the same public webcam don't all fetch it at once.
 

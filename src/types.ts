@@ -128,6 +128,13 @@ export interface WebcamTimelapseCardConfig extends LovelaceCardConfig {
    */
   show_sun?: boolean;
   /**
+   * Name the timezone after the date and time on the picture.
+   *
+   * The card always shows Home Assistant's timezone, not the browser's. Off
+   * by default: it only tells you something when you look from elsewhere.
+   */
+  show_timezone?: boolean;
+  /**
    * Scrub one day at a time, with a date picker and day arrows over it,
    * instead of one long scrubber across the whole archive. On by default:
    * at ten-minute capture a fortnight is 2,000 frames on a bar a phone

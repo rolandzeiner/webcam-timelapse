@@ -30,6 +30,7 @@ export const DEFAULTS = {
   show_dayticks: true,
   show_graph: true,
   show_sun: false,
+  show_timezone: false,
   graph_hours: 24,
   deflicker: 50,
   show_export: true,
