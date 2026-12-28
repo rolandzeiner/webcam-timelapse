@@ -7,6 +7,7 @@ callers actually touch.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -397,6 +398,7 @@ async def test_service_passes_sizes_and_positions_through(
                 "aspect": "portrait",
                 "crop_position": 20,
                 "every": 5,
+                "daily_time": "12:30:00",
             },
             blocking=True,
         )
@@ -407,6 +409,7 @@ async def test_service_passes_sizes_and_positions_through(
     assert options.readings_position_left is None
     assert (options.aspect, options.crop_position, options.every) == ("portrait", 20, 5)
     assert options.crop == (9 / 16, 0.2)
+    assert options.daily_time == dt.time(12, 30)
 
 
 async def test_service_rejects_an_unknown_aspect(

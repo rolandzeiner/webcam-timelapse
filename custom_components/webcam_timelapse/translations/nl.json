@@ -451,6 +451,10 @@
         "every": {
           "name": "Elk zoveelste beeld gebruiken",
           "description": "Bij 1 wordt elk beeld gebruikt. Bij 5 wordt elk vijfde beeld gebruikt. De timelapse speelt dan vijf keer zo snel af en de video duurt een vijfde van de originele speelduur."
+        },
+        "daily_time": {
+          "name": "Eén beeld per dag om",
+          "description": "Gebruik één beeld per dag: het beeld dat het dichtst bij dit tijdstip ligt. Dagen zonder beeld binnen twee uur van dit tijdstip worden overgeslagen. Leeg: alle beelden."
         }
       }
     }

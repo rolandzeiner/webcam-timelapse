@@ -673,8 +673,13 @@ export const cardStyles = css`
     --mdc-icon-size: 20px;
   }
 
-  .grow {
-    flex: 1;
+  /* The buttons that are not transport, as one block: on a narrow card
+     they drop under the date together instead of one by one. */
+  .day-tools {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-inline-start: auto;
   }
 
   /* The native picker: a calendar on every phone for free, and the
@@ -726,7 +731,8 @@ export const cardStyles = css`
   }
 
   /* Lit while the playback repeats, the way .now is lit while live. */
-  .loop.on {
+  .loop.on,
+  .daily.on {
     color: var(--wtl-accent);
   }
 
@@ -734,6 +740,24 @@ export const cardStyles = css`
     border-color: var(--wtl-accent);
     background: var(--wtl-accent);
     color: var(--text-primary-color, #fff);
+  }
+
+  .daily-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 12px 10px;
+    color: var(--wtl-text);
+    font-size: var(--ha-font-size-m, 14px);
+  }
+
+  .daily-empty {
+    margin: 0;
+    padding: 0 12px 10px;
+    color: var(--wtl-muted);
+    font-size: var(--ha-font-size-m, 14px);
+    text-align: center;
   }
 
   .timerow .play {

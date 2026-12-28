@@ -143,6 +143,13 @@ export interface WebcamTimelapseCardConfig extends LovelaceCardConfig {
   day_timeline?: boolean;
   /** Start the day (or the archive) again from its first frame at the end. */
   loop?: boolean;
+  /**
+   * Start with one picture per day, the one nearest `daily_time`, instead of
+   * every frame. The card's calendar button switches between the two.
+   */
+  one_per_day?: boolean;
+  /** Time of day for one picture per day, `HH:MM` or `HH:MM:SS`. */
+  daily_time?: string;
   /** A tap on the picture shows it full screen rather than the camera dialog. */
   tap_fullscreen?: boolean;
   /** Width of the sparkline's window in hours, centred on the playhead. */

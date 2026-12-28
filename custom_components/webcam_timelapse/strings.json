@@ -451,6 +451,10 @@
         "every": {
           "name": "Use every nth frame",
           "description": "1 uses every frame. 5 uses every fifth: the timelapse runs five times as fast and the video is a fifth as long."
+        },
+        "daily_time": {
+          "name": "One picture per day at",
+          "description": "Use only one picture per day, the one nearest this time of day. Days without a picture within two hours of it are left out. Empty uses all pictures."
         }
       }
     }

@@ -92,6 +92,9 @@ describe("group summaries", () => {
     expect(groupSummary("timeline", config({ day_timeline: false }), t)).toBe(
       "whole_archive · day_marks",
     );
+    expect(groupSummary("timeline", config({ one_per_day: true, daily_time: "08:30" }), t)).toBe(
+      "one_per_day(08:30) · day_marks",
+    );
     expect(groupSummary("playback", config({ autoplay: true }), t)).toBe(
       `${DEFAULTS.speed}x · autoplay · loops · export_on`,
     );

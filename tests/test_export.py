@@ -18,6 +18,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -345,6 +346,88 @@ async def test_every_uses_only_every_nth_frame(exporter: VideoExporter) -> None:
     assert result["frames"] == 2
     assert (result["start"], result["end"]) == (T0, T0 + 4 * STEP)
     assert fed_bytes(result) == 2 * FRAME_BYTES
+
+
+# --- one picture per day --------------------------------------------------
+
+VIENNA = ZoneInfo("Europe/Vienna")
+NOON = dt.time(12, 0)
+
+
+def vienna(text: str) -> int:
+    """The epoch second of a Vienna wall-clock time."""
+    return int(dt.datetime.fromisoformat(text).replace(tzinfo=VIENNA).timestamp())
+
+
+@pytest.fixture
+def in_vienna() -> Generator[None]:
+    before = dt_util.get_default_time_zone()
+    dt_util.set_default_time_zone(VIENNA)
+    yield
+    dt_util.set_default_time_zone(before)
+
+
+@pytest.mark.parametrize(
+    ("taken", "wanted", "chosen"),
+    [
+        pytest.param(
+            ["2026-11-28T11:50", "2026-11-28T12:10", "2026-11-29T12:00"],
+            NOON,
+            # Equally far on the first day: the earlier one, as on the card.
+            ["2026-11-28T11:50", "2026-11-29T12:00"],
+            id="nearest",
+        ),
+        pytest.param(
+            ["2026-11-28T09:59", "2026-11-29T10:00", "2026-11-30T14:01"],
+            NOON,
+            ["2026-11-29T10:00"],
+            id="a day without a picture near it is left out",
+        ),
+        pytest.param(
+            ["2026-11-28T23:50", "2026-11-29T00:20"],
+            dt.time(0, 0),
+            ["2026-11-29T00:20"],
+            id="midnight belongs to the day it starts",
+        ),
+        pytest.param(
+            # Clocks go back on 25 October and forward on 28 March.
+            ["2026-10-24T12:00", "2026-10-25T12:00", "2027-03-28T12:00"],
+            NOON,
+            ["2026-10-24T12:00", "2026-10-25T12:00", "2027-03-28T12:00"],
+            id="the clock time holds across a clock change",
+        ),
+        pytest.param([], NOON, [], id="an empty archive"),
+    ],
+)
+def test_daily_slots(
+    in_vienna: None, taken: list[str], wanted: dt.time, chosen: list[str]
+) -> None:
+    result = export.daily_slots([vienna(text) for text in taken], 600, wanted)
+
+    assert result == [vienna(text) for text in chosen]
+
+
+def test_daily_slots_keeps_a_daily_capture_at_another_hour(in_vienna: None) -> None:
+    """At one capture a day every picture is that day's picture."""
+    taken = [vienna("2026-11-28T18:00"), vienna("2026-11-29T18:00")]
+
+    assert export.daily_slots(taken, 86_400, NOON) == taken
+
+
+async def test_a_daily_export_picks_before_it_cuts_the_range(
+    exporter: VideoExporter,
+) -> None:
+    """A range that starts after the day's picture has none for that day."""
+    at = dt_util.as_local(dt_util.utc_from_timestamp(T0 + 2 * STEP)).time()
+
+    result = await exporter.async_export(ExportOptions(daily_time=at))
+    assert (result["frames"], result["start"]) == (1, T0 + 2 * STEP)
+
+    with pytest.raises(ExportError) as err:
+        await exporter.async_export(
+            ExportOptions(daily_time=at, start=T0 + 3 * STEP, end=None)
+        )
+    assert err.value.translation_key == "export_no_frames"
 
 
 async def test_frames_of_another_size_are_resized_to_match(

@@ -143,6 +143,93 @@ export function nextInWindow(
   return loop ? ends.first : null;
 }
 
+/** Seconds after midnight for `HH:MM` or `HH:MM:SS`, or null for anything else. */
+export function clockSeconds(value: unknown): number | null {
+  // A YAML-mode dashboard reads an unquoted 12:00 as the number 720 (and
+  // 12:00:00 as 43200): YAML 1.1 counts in sixties.
+  if (typeof value === "number") return clockSeconds(clockText(value < 1440 ? value * 60 : value));
+  if (typeof value !== "string") return null;
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
+  if (match === null) return null;
+  const [hour = 0, minute = 0, second = 0] = match.slice(1).map((part) => Number(part ?? 0));
+  return hour < 24 && minute < 60 && second < 60 ? hour * 3600 + minute * 60 + second : null;
+}
+
+/** `HH:MM` for a time input, and for a sentence that names the time. */
+export function clockText(seconds: number): string {
+  const two = (value: number): string => String(value).padStart(2, "0");
+  return `${two(Math.floor(seconds / 3600))}:${two(Math.floor((seconds % 3600) / 60))}`;
+}
+
+/**
+ * The moment the wall clock shows `seconds` after midnight, on the local
+ * day `slot` falls on. Read off the clock, so a DST day gives the same
+ * clock time, not the same number of seconds after midnight.
+ */
+function clockMoment(slot: number, seconds: number, timeZone: string): number {
+  const guess = slot + seconds - secondsOfLocalDay(slot, timeZone);
+  // Off by the hour when the clocks change between the two moments.
+  const off = seconds - secondsOfLocalDay(guess, timeZone);
+  const moment = guess + off - Math.round(off / 86_400) * 86_400;
+  // Neither shows a time the change skipped; the first guess is as good.
+  return secondsOfLocalDay(moment, timeZone) === seconds ? moment : guess;
+}
+
+/**
+ * How far from the wanted time of day a frame may be, in seconds. The same
+ * number as DAILY_TOLERANCE_SECONDS in the integration's const.py, so an
+ * exported video holds the pictures the card shows.
+ */
+const DAILY_TOLERANCE_SECONDS = 2 * 3600;
+
+/**
+ * A presence bitmap with one frame per local day: the one nearest
+ * `seconds` after midnight, the earlier of two equally near. Playback,
+ * the scrubber and the export then work on it as on the full archive.
+ *
+ * A day whose nearest frame is further away than the tolerance has none:
+ * at another hour the light is another one, which is what this is meant to
+ * keep out. The tolerance is never smaller than the capture interval, or a
+ * daily capture at another hour would leave nothing at all.
+ */
+export function dailyPresence(
+  index: FrameIndex,
+  present: Uint8Array,
+  days: readonly ArchiveDay[],
+  seconds: number,
+  timeZone: string,
+): Uint8Array {
+  const daily = new Uint8Array(present.length);
+  if (index.t0 === null) return daily;
+  const tolerance = Math.max(DAILY_TOLERANCE_SECONDS, index.step) / index.step;
+  for (const day of days) {
+    if (day.frames === 0) continue;
+    const wanted: number =
+      (clockMoment(index.t0 + day.from * index.step, seconds, timeZone) - index.t0) / index.step;
+    const before = presentIn(present, day.from, Math.min(Math.floor(wanted), day.to), -1);
+    const after = presentIn(present, Math.max(Math.ceil(wanted), day.from), day.to, 1);
+    const nearest =
+      before === null || (after !== null && after - wanted < wanted - before) ? after : before;
+    if (nearest !== null && Math.abs(nearest - wanted) <= tolerance) daily[nearest] = 1;
+  }
+  return daily;
+}
+
+/** The frame nearest `position`, one on the same day first; null for an empty bitmap. */
+export function nearestFrame(
+  present: Uint8Array,
+  position: number,
+  day: ArchiveDay | undefined,
+): number | null {
+  const within = (from: number, to: number): number | null => {
+    const before = presentIn(present, from, Math.min(position, to), -1);
+    const after = presentIn(present, Math.max(position, from), to, 1);
+    if (before === null || after === null) return before ?? after;
+    return after - position < position - before ? after : before;
+  };
+  return (day && within(day.from, day.to)) ?? within(0, present.length - 1);
+}
+
 /**
  * Grid position on day `target` at the clock time `position` shows.
  *
@@ -162,15 +249,11 @@ export function sameTimeOn(
 ): number {
   if (index.t0 === null) return target.from;
   const wanted = secondsOfLocalDay(index.t0 + position * index.step, timeZone);
-  const clamp = (at: number): number => Math.min(Math.max(at, target.from), target.to);
-  // Step from the day's first slot, then correct against the wall clock
-  // the guess actually shows: on a DST day the hour that is skipped or
-  // repeated puts the first guess one hour off. Two passes settle it.
-  let at = target.from;
-  for (let pass = 0; pass < 2; pass++) {
-    const shows = secondsOfLocalDay(index.t0 + at * index.step, timeZone);
-    at = clamp(Math.round(at + (wanted - shows) / index.step));
-  }
+  const moment = clockMoment(index.t0 + target.from * index.step, wanted, timeZone);
+  const at = Math.min(
+    Math.max(Math.round((moment - index.t0) / index.step), target.from),
+    target.to,
+  );
   return (
     presentIn(present, at, target.to, 1) ?? presentIn(present, target.from, at, -1) ?? target.from
   );

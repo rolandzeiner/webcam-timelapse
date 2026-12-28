@@ -10,6 +10,7 @@
  * editor reads in the order the card does.
  */
 import { DEFAULTS, type NormalisedConfig, normaliseConfig, SPEEDS } from "./config";
+import { clockSeconds, clockText } from "./days";
 import type { ReadoutSide } from "./overlay-groups";
 import type { OverlayEntityConfig, WebcamTimelapseCardConfig } from "./types";
 
@@ -77,6 +78,9 @@ export const GROUP_FIELDS: Record<PlainGroup, readonly EditorField[]> = {
   ],
   timeline: [
     { name: "day_timeline", selector: { boolean: {} } },
+    { name: "one_per_day", selector: { boolean: {} } },
+    // Always shown: the button on the card uses it whatever the card starts with.
+    { name: "daily_time", selector: { time: { no_second: true } } },
     { name: "show_dayticks", selector: { boolean: {} } },
     { name: "show_sun", selector: { boolean: {} } },
     { name: "show_timezone", selector: { boolean: {} } },
@@ -176,7 +180,11 @@ export function groupSummary(id: GroupId, raw: WebcamTimelapseCardConfig, t: Tra
         config.show_sun ? t("editor.summary.nights") : null,
       ].filter((part): part is string => part !== null);
       return [
-        config.day_timeline ? t("editor.summary.one_day") : t("editor.summary.whole_archive"),
+        config.one_per_day
+          ? t("editor.summary.one_per_day", clockText(clockSeconds(config.daily_time) ?? 0))
+          : config.day_timeline
+            ? t("editor.summary.one_day")
+            : t("editor.summary.whole_archive"),
         marks.length > 0 ? marks.join(" · ") : t("editor.summary.no_marks"),
       ].join(" · ");
     }

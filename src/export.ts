@@ -131,6 +131,13 @@ export const EXPORT_SIZE_DEFAULTS: Record<ExportAspect, { timestamp: number; rea
   "9:16": { timestamp: 30, readings: 55 },
 };
 
+/**
+ * With one picture per day there are few frames, and a rate made for
+ * thousands of them would show a fortnight in half a second.
+ */
+export const EXPORT_FPS_DAILY = [2, 5, 12, 24] as const;
+export const DEFAULT_EXPORT_FPS_DAILY = 5;
+
 /** Use every n-th frame. The integration accepts up to 60. */
 export const EXPORT_EVERY = [1, 2, 5, 10] as const;
 
@@ -438,6 +445,8 @@ interface ExportChoices {
   cropPosition: number;
   /** Use every n-th frame of the range. */
   every: number;
+  /** One picture per day, the one nearest this `HH:MM`; absent uses all. */
+  dailyTime?: string;
 }
 
 /** A size inside its bounds, as a whole percentage. */
@@ -512,6 +521,8 @@ export function exportRequest(
     aspect: ASPECT_REQUEST[choices.aspect],
     crop_position: Math.min(100, Math.max(0, Math.round(choices.cropPosition))),
     every: Math.min(60, Math.max(1, Math.round(choices.every))),
+    // Only when one picture per day is on: absent, the video uses them all.
+    ...(choices.dailyTime !== undefined && { daily_time: choices.dailyTime }),
     language,
   };
 }

@@ -451,6 +451,10 @@
         "every": {
           "name": "Jedes n-te Bild verwenden",
           "description": "1 verwendet alle Bilder. 5 verwendet jedes fünfte: Der Zeitraffer läuft fünfmal so schnell und das Video ist ein Fünftel so lang."
+        },
+        "daily_time": {
+          "name": "Ein Bild pro Tag um",
+          "description": "Nur ein Bild pro Tag verwenden, und zwar das, das dieser Uhrzeit am nächsten liegt. Tage ohne Bild im Umkreis von zwei Stunden werden ausgelassen. Leer: alle Bilder."
         }
       }
     }

@@ -12,6 +12,7 @@ Keep a webcam's history and scroll back through it. Home Assistant saves a pictu
 
 - Captures any still-image URL or Home Assistant camera, from every minute to once a day, and keeps the frames for up to a year or a set size.
 - Plays the archive back on a card at up to 64×, a day at a time, on repeat or full screen with zoom.
+- Shows one picture per day, always from the same time of day, to watch a garden grow or a house go up.
 - Shows sensor readings and sparklines over the picture, each with the value in effect at that frame.
 - Switches lights on for each capture, or captures only between two clock times, for a scene that is dark at night.
 - Evens out cloud flicker during playback without touching the stored frames.
@@ -187,7 +188,7 @@ actions:
       entry_id: 01ABCDEF...
 ```
 
-**`export_video` finishes when the video is written**, which can take minutes, and returns where it is, so the next step of an automation can send it somewhere. `start` and `end` are optional and default to the whole archive. `overlay` takes the readings in the same form as the card's configuration. `readings_size`, `timestamp_size`, `readings_position`, `readings_position_left`, `aspect` (`native`, `landscape` for 16:9, `portrait` for 9:16 or `square`), `crop_position` (0 to 100, 50 is the middle) and `every` (use every nth frame) work as in the card's export panel.
+**`export_video` finishes when the video is written**, which can take minutes, and returns where it is, so the next step of an automation can send it somewhere. `start` and `end` are optional and default to the whole archive. `overlay` takes the readings in the same form as the card's configuration. `readings_size`, `timestamp_size`, `readings_position`, `readings_position_left`, `aspect` (`native`, `landscape` for 16:9, `portrait` for 9:16 or `square`), `crop_position` (0 to 100, 50 is the middle) and `every` (use every nth frame) work as in the card's export panel. `daily_time` (`"12:00"`) uses one picture per day, the one nearest that time.
 
 ## Cards
 
@@ -208,6 +209,8 @@ Every option is also in the visual editor.
 | `show_name` | `true` | Show the camera's name above the picture when no `title` is set |
 | `autoplay` | `false` | Start playing when the card loads |
 | `day_timeline` | `true` | Scrub one day at a time, with a date picker and day arrows. `false` gives one scrubber across the whole archive |
+| `one_per_day` | `false` | Start with one picture per day instead of every frame. The calendar button on the card switches between the two |
+| `daily_time` | `"12:00"` | The time of day for one picture per day |
 | `loop` | `true` | At the end of the day (or the archive) start again from its first frame. The repeat button next to the speed changes it, and this browser remembers your choice per camera |
 | `tap_fullscreen` | `true` | A tap on the picture shows it full screen. `false` opens the camera's dialog instead |
 | `speed` | `32` | Playback speed: 1, 2, 4, 8, 16, 32 or 64 |
@@ -226,6 +229,8 @@ Every option is also in the visual editor.
 **Controls sit under the picture.** The first row picks the day: ‹ and › page to the previous or next day at the same clock time, the date opens a calendar, and next to it are the speed, **Live** (back to the newest frame, filled while you are on it) and the export button. The second row plays, steps one frame and scrubs through that day, with the clock time on the right. Play runs the day in a loop. Tap the picture to see it full screen.
 
 **Full screen** shows the frame as large as the screen allows, with the same play, step and scrub row under it. Pinch, scroll or double-tap to zoom in, drag to look around, and double-tap again to zoom back out. On a keyboard, + and − zoom, 0 resets, Space plays and pauses, and the arrow keys step. The × in the corner or Escape closes it, and so does a tap on the picture while it isn't zoomed.
+
+**One picture per day** is the calendar button. The bar then covers the whole archive and playback, the steps and the scrubber stop at one picture per day, the one nearest the time you set next to the date. The light is then about the same in every picture, so what changes is the scene. Playback starts at 4× at most, because a fortnight is only fourteen pictures. A day without a picture within two hours of that time is skipped. **Live** goes back to every frame.
 
 **With `day_timeline: false`** the controls sit over the picture instead — play, step one frame, cycle the speed, jump back to now — and the bar below scrubs the whole archive. Arrow keys, Home, End and Page Up/Down work too. The scrubber is a real slider, so your keyboard and screen reader treat it as one.
 
@@ -346,6 +351,8 @@ The chosen stretch is tinted on the bar, with a grip at each end. Drag one and t
 **The card estimates the result** before you start: how many frames, how long the video runs and roughly how large the file is. At 24 frames per second, a day captured every five minutes plays in 12 seconds. A picture with a lot of movement makes a larger file. If the media folder would run short of space, the card says so.
 
 **Frames used thins a long range.** **1 in 5** keeps every fifth frame, so the timelapse runs five times as fast and the video is a fifth as long.
+
+**With one picture per day on, the video uses the same pictures**, and **Frames per second** offers slower rates to match.
 
 **Format crops the video for a phone or a feed.** **As camera** keeps the frames' own shape; **Landscape** (16:9), **Portrait** (9:16) and **Square** (1:1) cut the picture to fit. Only the camera picture is cropped; the date and readings are laid out again inside the new shape. While the panel is open, the card dims what the crop leaves out. Drag the bright frame, or use **Crop position**, to choose the part to keep. Each format keeps its own overlay sizes, and the narrow ones start larger so the readings stay legible on a phone.
 

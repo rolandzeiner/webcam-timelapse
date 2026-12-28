@@ -24,7 +24,14 @@
     "day": "Dag",
     "fullscreen_close": "Volledig scherm sluiten",
     "loop_on": "Dag herhalen",
-    "loop_off": "Stoppen aan het eind van de dag"
+    "loop_off": "Stoppen aan het eind van de dag",
+    "daily_on": "Eén beeld per dag tonen",
+    "daily_off": "Alle beelden tonen",
+    "daily_time": "Tijdstip"
+  },
+  "daily": {
+    "label": "Eén beeld per dag om",
+    "none": "Geen enkele dag heeft een beeld binnen twee uur van {v}. Kies een ander tijdstip."
   },
   "track": {
     "label": "Positie op de tijdlijn"
@@ -69,6 +76,8 @@
       "show_timezone": "Voegt de tijdzone toe aan de datum en tijd op het beeld. De kaart toont de tijdzone van Home Assistant, niet die van je browser.",
       "show_export": "Voegt een exportknop toe aan de afspeelbalk. Home Assistant maakt de video en slaat deze op in de mediamap.",
       "day_timeline": "De tijdlijn toont de gekozen dag, met een datumkiezer en pijlen om van dag te wisselen. Schakel dit uit om het hele archief op één tijdlijn te tonen.",
+      "one_per_day": "Begint met één beeld per dag, altijd rond hetzelfde tijdstip. De kalenderknop op de kaart zet dit aan en uit.",
+      "daily_time": "Dagen zonder beeld binnen twee uur van dit tijdstip worden overgeslagen.",
       "loop": "Aan het eind van de dag of het archief begint het afspelen weer bij het eerste beeld.",
       "tap_fullscreen": "Als dit uitstaat, opent een tik op het beeld de cameradetails.",
       "show_name": "Wordt getoond als er geen titel is ingesteld."
@@ -98,6 +107,7 @@
       "export_on": "Video-export",
       "export_off": "Geen video-export",
       "one_day": "Eén dag",
+      "one_per_day": "Eén beeld per dag om {v}",
       "whole_archive": "Hele archief",
       "loops": "Wordt herhaald"
     },
@@ -109,6 +119,8 @@
       "graph_hours": "Gebruikt de periode voor grafieken van de kaart, tenzij je die hier aanpast."
     },
     "day_timeline": "Eén dag tegelijk",
+    "one_per_day": "Eén beeld per dag",
+    "daily_time": "Tijdstip voor één beeld per dag",
     "loop": "Herhalen",
     "tap_fullscreen": "Tik voor volledig scherm",
     "title_size": "Titelgrootte",
@@ -182,6 +194,7 @@
     "every_all": "Alle",
     "every_n": "1 op de {v}",
     "every_hint": "De timelapse speelt sneller af, de video duurt korter en het bestand wordt kleiner.",
+    "daily": "Eén beeld per dag rond {v}, zoals op de kaart.",
     "format": "Beeldverhouding",
     "aspects": {
       "native": "Zoals camera",

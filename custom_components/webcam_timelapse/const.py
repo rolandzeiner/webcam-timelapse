@@ -293,3 +293,9 @@ DEFAULT_EXPORT_CROP_POSITION: Final = 50
 # is exported for is the faster version of it.
 DEFAULT_EXPORT_EVERY: Final = 1
 MAX_EXPORT_EVERY: Final = 60
+
+# One picture per day: how far from the wanted time of day a frame may be.
+# Further away the light is another one, and the day is left out instead. The
+# card uses the same number (DAILY_TOLERANCE_SECONDS in src/days.ts), so the
+# video holds the pictures the card shows.
+DAILY_TOLERANCE_SECONDS: Final = 2 * 3600

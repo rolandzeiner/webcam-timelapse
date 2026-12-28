@@ -39,6 +39,10 @@ export const DEFAULTS = {
   day_timeline: true,
   loop: true,
   tap_fullscreen: true,
+  one_per_day: false,
+  // With seconds, as the time selector writes it: "12:00" would differ from
+  // the default and be pinned in the YAML.
+  daily_time: "12:00:00",
 } as const satisfies Partial<WebcamTimelapseCardConfig>;
 
 /** Defaults of one readings row. */

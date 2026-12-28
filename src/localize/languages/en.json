@@ -24,7 +24,14 @@
     "day": "Day",
     "fullscreen_close": "Close full screen",
     "loop_on": "Repeat the day",
-    "loop_off": "Stop at the end of the day"
+    "loop_off": "Stop at the end of the day",
+    "daily_on": "Show one picture per day",
+    "daily_off": "Show all pictures",
+    "daily_time": "Time of day"
+  },
+  "daily": {
+    "label": "One picture per day at",
+    "none": "No day has a picture within two hours of {v}. Choose another time."
   },
   "track": {
     "label": "Timeline position"
@@ -69,6 +76,8 @@
       "show_timezone": "Adds the timezone to the date and time on the picture. The card shows Home Assistant's timezone, not your browser's.",
       "show_export": "Adds an export button to the player bar. The video is rendered by Home Assistant and saved to the media folder.",
       "day_timeline": "The scrubber covers the chosen day, with a date picker and day arrows. Off: one scrubber across the whole archive.",
+      "one_per_day": "Starts with one picture per day, always from the same time of day. The calendar button on the card switches it on and off.",
+      "daily_time": "Days without a picture within two hours of this time are skipped.",
       "loop": "At the end of the day (or the archive) playback starts again from its first frame.",
       "tap_fullscreen": "Off: a tap on the picture opens the camera's dialog.",
       "show_name": "Shown when no title is set."
@@ -98,6 +107,7 @@
       "export_on": "Video export",
       "export_off": "No video export",
       "one_day": "One day",
+      "one_per_day": "One picture per day at {v}",
       "whole_archive": "Whole archive",
       "loops": "Loops"
     },
@@ -109,6 +119,8 @@
       "graph_hours": "Follows the card's graph window unless you change it."
     },
     "day_timeline": "One day at a time",
+    "one_per_day": "One picture per day",
+    "daily_time": "Time for one picture per day",
     "loop": "Loop",
     "tap_fullscreen": "Tap for full screen",
     "title_size": "Title size",
@@ -182,6 +194,7 @@
     "every_all": "All",
     "every_n": "1 in {v}",
     "every_hint": "The timelapse runs faster, the video gets shorter and the file smaller.",
+    "daily": "One picture per day around {v}, as on the card.",
     "format": "Format",
     "aspects": {
       "native": "As camera",

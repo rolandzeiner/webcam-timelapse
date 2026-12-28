@@ -24,10 +24,12 @@ import logging
 import math
 import shutil
 import time
+from bisect import bisect_left
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from datetime import time as clock_time
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -48,6 +50,7 @@ from homeassistant.util import slugify
 
 from . import frame_store
 from .const import (
+    DAILY_TOLERANCE_SECONDS,
     DEFAULT_EXPORT_ASPECT,
     DEFAULT_EXPORT_CROP_POSITION,
     DEFAULT_EXPORT_DEFLICKER,
@@ -186,6 +189,8 @@ EXPORT_FIELDS: Final[dict[vol.Marker, Any]] = {
     vol.Optional("every", default=DEFAULT_EXPORT_EVERY): vol.All(
         vol.Coerce(int), vol.Range(min=1, max=MAX_EXPORT_EVERY)
     ),
+    # One picture per day, the one nearest this time of day.
+    vol.Optional("daily_time"): vol.Any(None, cv.time),
     vol.Optional("language"): cv.string,
 }
 
@@ -220,6 +225,8 @@ class ExportOptions:
     crop_position: int = DEFAULT_EXPORT_CROP_POSITION
     #: Use only every n-th frame of the range; 1 uses all of them.
     every: int = DEFAULT_EXPORT_EVERY
+    #: Use one frame per local day, the one nearest this time. None uses all.
+    daily_time: clock_time | None = None
     language: str | None = None
 
     @property
@@ -248,6 +255,7 @@ class ExportOptions:
             aspect=data.get("aspect", DEFAULT_EXPORT_ASPECT),
             crop_position=data.get("crop_position", DEFAULT_EXPORT_CROP_POSITION),
             every=data.get("every", DEFAULT_EXPORT_EVERY),
+            daily_time=data.get("daily_time"),
             language=data.get("language"),
         )
 
@@ -335,6 +343,40 @@ def _free_name(directory: Path, stem: str) -> Path:
     return candidate
 
 
+def daily_slots(slots: list[int], step: int, wanted: clock_time) -> list[int]:
+    """One slot per local day: the one nearest ``wanted`` on the clock.
+
+    ``slots`` is ascending. A day whose nearest frame is further away than
+    the tolerance is left out; the tolerance is never smaller than the
+    capture interval, or a daily capture at another hour would leave nothing.
+    """
+    if not slots:
+        return []
+    zone = dt_util.get_default_time_zone()
+    tolerance = max(DAILY_TOLERANCE_SECONDS, step)
+
+    def _moment(day: date, at: clock_time) -> float:
+        return datetime.combine(day, at, zone).timestamp()
+
+    chosen: list[int] = []
+    day = datetime.fromtimestamp(slots[0], zone).date()
+    first = 0
+    while first < len(slots):
+        following = day + timedelta(days=1)
+        end = bisect_left(slots, _moment(following, clock_time.min), first)
+        if end > first:
+            moment = _moment(day, wanted)
+            after = bisect_left(slots, moment, first, end)
+            # The last frame before that moment and the first one after it;
+            # with both equally far, the earlier one, as the card picks.
+            around = slots[max(after - 1, first) : min(after + 1, end)]
+            off, nearest = min((abs(slot - moment), slot) for slot in around)
+            if off <= tolerance:
+                chosen.append(nearest)
+        first, day = end, following
+    return chosen
+
+
 def _plan(
     frames_dir: Path,
     step: int,
@@ -347,9 +389,16 @@ def _plan(
     archive, _off_grid = frame_store.partition_grid(
         frame_store.scan_slots(frames_dir), step, grid_offset
     )
+    # Chosen from the whole archive, before the range is cut: a range that
+    # starts at 13:00 must not swap that day's noon frame for the 13:00 one.
+    candidates = (
+        archive
+        if options.daily_time is None
+        else daily_slots(archive, step, options.daily_time)
+    )
     slots = [
         slot
-        for slot in archive
+        for slot in candidates
         if (options.start is None or slot >= options.start)
         and (options.end is None or slot <= options.end)
     ]
