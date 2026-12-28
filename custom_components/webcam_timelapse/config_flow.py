@@ -697,8 +697,8 @@ class WebcamTimelapseConfigFlow(ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(source_unique_id(self.hass, data))
                 # reload_on_update=False — the entry.add_update_listener in
                 # __init__.py is the SOLE reload owner. Pairing a reloading
-                # config-flow method with that listener is deprecated in HA
-                # 2026.6, a hard error in 2026.12, and double-reloads today.
+                # config-flow method with that listener reloads twice, and Home
+                # Assistant logs it as a misuse.
                 self._abort_if_unique_id_configured(reload_on_update=False)
                 return self.async_create_entry(title=data[CONF_NAME], data=data)
 
