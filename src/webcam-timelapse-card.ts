@@ -2718,26 +2718,7 @@ export class WebcamTimelapseCard extends LitElement {
             </div>`
             : nothing
         }
-        ${
-          slot !== null && !this.comparison
-            ? html`<div class="stamp">
-              <time datetime=${new Date(slot * 1000).toISOString()}>
-                ${formatStamp(slot, this.timeZone, this.language, this.config?.show_timezone)}
-              </time>
-            </div>`
-            : nothing
-        }
-        ${slot !== null && !this.comparison ? this.renderReadouts(slot) : nothing}
-        ${this.comparison ? this.renderSides(this.comparison) : nothing}
-        ${
-          this.comparison
-            ? nothing
-            : this.onGap
-              ? html`<div class="badge gap">${this.t("badge.gap")}</div>`
-              : this.atLive
-                ? html`<div class="badge live">${this.t("badge.live")}</div>`
-                : nothing
-        }
+        ${this.comparison ? this.renderSides(this.comparison) : this.renderLabels(slot)}
         ${this.config?.day_timeline ? nothing : this.renderControls()}
         ${this.renderPlayer()}
       </div>
@@ -2789,6 +2770,29 @@ export class WebcamTimelapseCard extends LitElement {
         ><ha-icon icon="mdi:arrow-split-vertical"></ha-icon
       ></span>
     </div>`;
+  }
+
+  /** What stands on a single picture: its date, the readings and the badge. */
+  private renderLabels(slot: number | null): TemplateResult {
+    return html`
+      ${
+        slot !== null
+          ? html`<div class="stamp">
+              <time datetime=${new Date(slot * 1000).toISOString()}>
+                ${formatStamp(slot, this.timeZone, this.language, this.config?.show_timezone)}
+              </time>
+            </div>
+            ${this.renderReadouts(slot)}`
+          : nothing
+      }
+      ${
+        this.onGap
+          ? html`<div class="badge gap">${this.t("badge.gap")}</div>`
+          : this.atLive
+            ? html`<div class="badge live">${this.t("badge.live")}</div>`
+            : nothing
+      }
+    `;
   }
 
   /** Each side's date, and the choice of the one the timeline moves. */

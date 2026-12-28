@@ -1691,14 +1691,7 @@ color: CanvasText;
               <div>${this.t(`empty.frame_failed`)}</div>
               <div class="detail">${this.frameError}</div>
             </div>`:j}
-        ${e!==null&&!this.comparison?k`<div class="stamp">
-              <time datetime=${(/* @__PURE__ */ new Date(e*1e3)).toISOString()}>
-                ${li(e,this.timeZone,this.language,this.config?.show_timezone)}
-              </time>
-            </div>`:j}
-        ${e!==null&&!this.comparison?this.renderReadouts(e):j}
-        ${this.comparison?this.renderSides(this.comparison):j}
-        ${this.comparison?j:this.onGap?k`<div class="badge gap">${this.t(`badge.gap`)}</div>`:this.atLive?k`<div class="badge live">${this.t(`badge.live`)}</div>`:j}
+        ${this.comparison?this.renderSides(this.comparison):this.renderLabels(e)}
         ${this.config?.day_timeline?j:this.renderControls()}
         ${this.renderPlayer()}
       </div>
@@ -1741,7 +1734,15 @@ color: CanvasText;
       <span class="divider" aria-hidden="true"
         ><ha-icon icon="mdi:arrow-split-vertical"></ha-icon
       ></span>
-    </div>`:j}renderSides(e){return k`<div role="group" aria-label=${this.t(`compare.sides`)}>
+    </div>`:j}renderLabels(e){return k`
+      ${e===null?j:k`<div class="stamp">
+              <time datetime=${(/* @__PURE__ */ new Date(e*1e3)).toISOString()}>
+                ${li(e,this.timeZone,this.language,this.config?.show_timezone)}
+              </time>
+            </div>
+            ${this.renderReadouts(e)}`}
+      ${this.onGap?k`<div class="badge gap">${this.t(`badge.gap`)}</div>`:this.atLive?k`<div class="badge live">${this.t(`badge.live`)}</div>`:j}
+    `}renderSides(e){return k`<div role="group" aria-label=${this.t(`compare.sides`)}>
       ${lo.map(t=>{let n=e.active===t,r=n?J(this.index,this.position):e.held[t]?.slot,i=r==null?`–`:li(r,this.timeZone,this.language,this.config?.show_timezone);return k`<button
           class="side ${t}"
           aria-pressed=${n?`true`:`false`}
