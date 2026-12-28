@@ -10,12 +10,11 @@ Keep a webcam's history and scroll back through it. Home Assistant saves a pictu
 
 ## Features
 
-- Captures any still-image URL or Home Assistant camera, from every minute to once a day, and keeps the frames for up to a year or a set size.
-- Plays the archive back on a card at up to 64×, a day at a time, on repeat or full screen with zoom.
-- Shows one picture per day, always from the same time of day, to watch a garden grow or a house go up.
+- Captures an image URL or a Home Assistant camera, from every minute to once a day, and keeps up to a year of frames.
+- Plays the archive back on a card at up to 64×, on repeat or full screen with zoom, and evens out cloud flicker.
+- Shows one picture per day, always from the same time, or two dates on one picture with a divider to drag.
 - Shows sensor readings and sparklines over the picture, each with the value in effect at that frame.
 - Switches lights on for each capture, or captures only between two clock times, for a scene that is dark at night.
-- Evens out cloud flicker during playback without touching the stored frames.
 - Exports any stretch as an MP4, with readings and timestamp drawn on, in landscape, portrait or square.
 - Works as a regular camera entity too, so `camera.snapshot`, picture cards and the mobile app work.
 - Flags a frozen camera that keeps sending the same picture, with a sensor and a repair.
@@ -220,6 +219,7 @@ Every option is also in the visual editor.
 | `show_timezone` | `false` | Add the timezone to the date and time on the picture. The card always shows Home Assistant's timezone, not the browser's |
 | `graph_hours` | `24` | Window of each sparkline in hours, centred on the playhead |
 | `deflicker` | `50` | Smooth cloud flicker, 0 to 100. `0` turns it off |
+| `show_compare` | `true` | Show the **Compare two dates** button |
 | `show_export` | `true` | Show the **Export video** button in the player bar |
 | `entities` | — | Readings for the bottom-right block |
 | `overlay_title` | — | Heading above `entities` |
@@ -231,6 +231,8 @@ Every option is also in the visual editor.
 **Full screen** shows the frame as large as the screen allows, with the same play, step and scrub row under it. Pinch, scroll or double-tap to zoom in, drag to look around, and double-tap again to zoom back out. On a keyboard, + and − zoom, 0 resets, Space plays and pauses, and the arrow keys step. The × in the corner or Escape closes it, and so does a tap on the picture while it isn't zoomed.
 
 **One picture per day** is the calendar button. The bar then covers the whole archive and playback, the steps and the scrubber stop at one picture per day, the one nearest the time you set next to the date. The light is then about the same in every picture, so what changes is the scene. Playback starts at 4× at most, because a fortnight is only fourteen pictures. A day without a picture within two hours of that time is skipped. **Live** goes back to every frame.
+
+**Compare two dates** puts two pictures on one, with a divider to drag between them: before on the left, after on the right. It starts with the oldest day at the same time of day. The date in each corner is a button: the filled one is the side the timeline moves, so pick a side, then scrub, step or choose a date. While you compare, a tap moves the divider and the readings are hidden.
 
 **With `day_timeline: false`** the controls sit over the picture instead — play, step one frame, cycle the speed, jump back to now — and the bar below scrubs the whole archive. Arrow keys, Home, End and Page Up/Down work too. The scrubber is a real slider, so your keyboard and screen reader treat it as one.
 

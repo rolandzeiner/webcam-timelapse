@@ -344,13 +344,16 @@ describe("container queries", () => {
   // The pill is measured against the stage: in a narrow
   // cell it drops the step buttons and tightens, so it never runs past
   // the picture's edges, and every control left keeps a 36 px target.
-  it("tighten the control pill against the stage below 320 px", () => {
+  it("tighten the control pill against the stage on a phone", () => {
     const css = cardStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, "");
-    const start = css.indexOf("@container wtl-stage (inline-size < 320px)");
-    expect(start).toBeGreaterThan(-1);
-    const next = css.indexOf("@container", start + 1);
-    const block = css.slice(start, next === -1 ? undefined : next);
-    expect(block).toMatch(/\.controls \.step\s*\{[^}]*display:\s*none/);
+    const query = (condition: string): string => {
+      const start = css.indexOf(`@container wtl-stage (${condition})`);
+      expect(start, condition).toBeGreaterThan(-1);
+      const next = css.indexOf("@container", start + 1);
+      return css.slice(start, next === -1 ? undefined : next);
+    };
+    const block = query("inline-size < 430px");
+    expect(query("inline-size < 360px")).toMatch(/\.controls \.step,[^}]*display:\s*none/);
     expect(block).toMatch(/\.controls\s*\{[^}]*--ha-icon-button-size:\s*36px/);
     expect(block).toMatch(/\.controls \.play\s*\{[^}]*--ha-icon-button-size:\s*40px/);
     expect(block).not.toMatch(/--ha-icon-button-size:\s*(1\d|2\d|3[0-5])px/);
@@ -397,6 +400,20 @@ describe("narrow layout", () => {
     // 600px, so the switch has to happen above that — this is the number
     // that keeps the two from overlapping at any width.
     expect(SINGLE_BREAKPOINT).toBeGreaterThanOrEqual(620);
+  });
+
+  it("stands the readout on top of the pill while a corner is not clear of it", () => {
+    const css = cardStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, "");
+    const [, from, to, body] =
+      /@container wtl-card \((\d+)px < inline-size < (\d+)px\)\s*\{\s*\.readouts\.over-pill \.readout\s*\{([^}]*)\}/.exec(
+        css,
+      ) ?? [];
+    // Where the narrow layout ends, to where a 230 px block 8 px in clears
+    // the 400 px pill in the middle.
+    expect(Number(from)).toBe(SINGLE_BREAKPOINT);
+    expect(Number(to)).toBeGreaterThanOrEqual(2 * (200 + 8 + 230));
+    const pillTop = PILL_CLEARANCE - Number(/top:\s*(\d+)px/.exec(narrowRule(".readout"))?.[1]);
+    expect(Number(/bottom:\s*(\d+)px/.exec(body ?? "")?.[1])).toBeGreaterThan(pillTop);
   });
 
   it("stops the readout above the control pill", () => {
@@ -867,11 +884,12 @@ describe("more-info targets", () => {
   });
 
   it("exposes both targets to assistive technology", () => {
-    const roles = cardSource.match(/role="button"/g);
-    const tabstops = cardSource.match(/tabindex="0"/g);
-
-    expect(roles?.length).toBeGreaterThanOrEqual(2);
-    expect(tabstops?.length).toBeGreaterThanOrEqual(2);
+    // The readings row always; the picture except while comparing, when a tap
+    // on it moves the divider (card-compare.test.ts).
+    expect(cardSource).toMatch(/role="button"/);
+    expect(cardSource).toMatch(/tabindex="0"/);
+    expect(cardSource).toMatch(/role=\$\{this\.comparison \? "presentation" : "button"\}/);
+    expect(cardSource).toMatch(/tabindex=\$\{this\.comparison \? nothing : "0"\}/);
   });
 
   it("shows focus on both targets", () => {

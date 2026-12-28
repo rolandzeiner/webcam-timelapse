@@ -14,6 +14,7 @@ import {
   MIN_FRAME_MS,
   nextPresent,
   playbackCadence,
+  positionOf,
   prefetchDepth,
   prefetchWindow,
   presenceBitmap,
@@ -56,6 +57,16 @@ describe("slot addressing", () => {
   it("knows when the archive is empty", () => {
     expect(hasFrames(EMPTY_INDEX)).toBe(false);
     expect(hasFrames(index())).toBe(true);
+  });
+});
+
+describe("positionOf", () => {
+  it("finds a moment again, and the nearest one when it is gone", () => {
+    const i = index();
+    expect(positionOf(i, slotAt(i, 7)!)).toBe(7);
+    expect(positionOf(i, T0 - 50_000)).toBe(0);
+    expect(positionOf(i, T0 + 50_000_000)).toBe(9);
+    expect(positionOf(EMPTY_INDEX, T0)).toBe(0);
   });
 });
 

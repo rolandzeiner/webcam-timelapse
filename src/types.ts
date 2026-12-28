@@ -187,4 +187,6 @@ export interface WebcamTimelapseCardConfig extends LovelaceCardConfig {
    * turn it off and get the row back.
    */
   show_export?: boolean;
+  /** Offer the before and after comparison. On by default, like the export. */
+  show_compare?: boolean;
 }

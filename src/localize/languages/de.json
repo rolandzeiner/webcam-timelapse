@@ -33,6 +33,15 @@
     "label": "Ein Bild pro Tag um",
     "none": "Kein Tag hat ein Bild im Umkreis von zwei Stunden um {v}. Wähle eine andere Uhrzeit."
   },
+  "compare": {
+    "open": "Zwei Zeitpunkte vergleichen",
+    "close": "Vergleich beenden",
+    "divider": "Trennlinie zwischen den beiden Bildern",
+    "sides": "Welches Bild die Zeitleiste bewegt",
+    "left": "Linkes Bild: {v}",
+    "right": "Rechtes Bild: {v}",
+    "pick": "Dieses Bild mit der Zeitleiste bewegen"
+  },
   "track": {
     "label": "Position auf der Zeitleiste"
   },
@@ -75,8 +84,9 @@
       "show_sun": "Hinterlegt die Stunden zwischen Sonnenuntergang und Sonnenaufgang in der Zeitleiste und in den Diagrammen, nach dem Standort deines Home Assistant.",
       "show_timezone": "Ergänzt Datum und Uhrzeit auf dem Bild um die Zeitzone. Die Karte zeigt die Zeitzone von Home Assistant, nicht die deines Browsers.",
       "show_export": "Fügt der Wiedergabeleiste eine Export-Schaltfläche hinzu. Das Video wird von Home Assistant gerendert und im Medienordner gespeichert.",
+      "show_compare": "Fügt eine Schaltfläche hinzu, die zwei Zeitpunkte in einem Bild zeigt, mit einer Trennlinie zum Verschieben.",
       "day_timeline": "Der Zeitregler umfasst den gewählten Tag, mit Datumsauswahl und Tagespfeilen. Aus: ein Zeitregler über das ganze Archiv.",
-      "one_per_day": "Startet mit einem Bild pro Tag, immer zur gleichen Uhrzeit. Der Kalender-Knopf auf der Karte schaltet es ein und aus.",
+      "one_per_day": "Startet mit einem Bild pro Tag, immer zur gleichen Uhrzeit. Die Kalender-Schaltfläche auf der Karte schaltet es ein und aus.",
       "daily_time": "Tage ohne Bild im Umkreis von zwei Stunden um diese Uhrzeit werden übersprungen.",
       "loop": "Am Ende des Tages (oder des Archivs) beginnt die Wiedergabe wieder beim ersten Bild.",
       "tap_fullscreen": "Aus: Antippen des Bildes öffnet den Dialog der Kamera.",
@@ -87,6 +97,7 @@
     "overlay_title": "Überschrift",
     "overlay_title_left": "Überschrift",
     "show_export": "Videoexport anbieten",
+    "show_compare": "Vorher-nachher-Vergleich anbieten",
     "groups": {
       "right": "Messwerte rechts",
       "left": "Messwerte links",

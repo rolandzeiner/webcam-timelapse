@@ -33,6 +33,15 @@
     "label": "One picture per day at",
     "none": "No day has a picture within two hours of {v}. Choose another time."
   },
+  "compare": {
+    "open": "Compare two dates",
+    "close": "Stop comparing",
+    "divider": "Divider between the two pictures",
+    "sides": "Which picture the timeline moves",
+    "left": "Left picture: {v}",
+    "right": "Right picture: {v}",
+    "pick": "Move this picture with the timeline"
+  },
   "track": {
     "label": "Timeline position"
   },
@@ -75,6 +84,7 @@
       "show_sun": "Shades the hours between sunset and sunrise on the timeline and the graphs, using your Home Assistant location.",
       "show_timezone": "Adds the timezone to the date and time on the picture. The card shows Home Assistant's timezone, not your browser's.",
       "show_export": "Adds an export button to the player bar. The video is rendered by Home Assistant and saved to the media folder.",
+      "show_compare": "Adds a button that puts two dates on one picture, with a divider to drag between them.",
       "day_timeline": "The scrubber covers the chosen day, with a date picker and day arrows. Off: one scrubber across the whole archive.",
       "one_per_day": "Starts with one picture per day, always from the same time of day. The calendar button on the card switches it on and off.",
       "daily_time": "Days without a picture within two hours of this time are skipped.",
@@ -87,6 +97,7 @@
     "overlay_title": "Heading",
     "overlay_title_left": "Heading",
     "show_export": "Offer video export",
+    "show_compare": "Offer the before and after comparison",
     "groups": {
       "right": "Readings on the right",
       "left": "Readings on the left",

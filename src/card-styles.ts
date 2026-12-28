@@ -217,6 +217,82 @@ export const cardStyles = css`
     filter: var(--wtl-frame-filter, none);
   }
 
+  /* Before and after: the held side lies over the layers, cut at the
+     divider. pan-y, so a finger moving up or down still scrolls the page. */
+  .compare {
+    position: absolute;
+    inset: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  .half {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
+  /* A frame that would not load covers its half, or the other side's
+     picture would show there under this side's date. */
+  .half.empty {
+    background: #000;
+    color: #fff;
+  }
+
+  .half.left {
+    clip-path: inset(0 calc(100% - var(--wtl-split)) 0 0);
+  }
+
+  .half.right {
+    clip-path: inset(0 0 0 var(--wtl-split));
+  }
+
+  /* For the keyboard and screen readers only; the pointer drags .compare. */
+  .compare input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .divider {
+    position: absolute;
+    inset-block: 0;
+    left: var(--wtl-split);
+    display: grid;
+    /* The tracks are centred, not only the item: the handle is wider than
+       the line, and would start at its left edge. */
+    place-content: center;
+    width: 2px;
+    margin-left: -1px;
+    background: #fff;
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+  }
+
+  .divider ha-icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #fff;
+    color: #212121;
+    --mdc-icon-size: 20px;
+  }
+
+  .compare input:focus-visible + .divider ha-icon {
+    outline: 2px solid var(--wtl-accent);
+    outline-offset: 2px;
+  }
+
   .empty .detail {
     font-size: var(--ha-font-size-s, 12px);
     opacity: 0.75;
@@ -264,6 +340,49 @@ export const cardStyles = css`
   .stamp {
     left: 8px;
     top: 8px;
+  }
+
+  /* The two dates while comparing, in the stamp's place and shape. The
+     filled one is the side the timeline moves. */
+  .side {
+    position: absolute;
+    top: 8px;
+    /* Never into each other: a long date wraps. */
+    max-width: calc(50% - 12px);
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font: inherit;
+    font-size: var(--ha-font-size-s, 12px);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+
+  /* As slim as the stamp, but a full target for a finger. */
+  .side::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+
+  .side.left {
+    left: 8px;
+  }
+
+  .side.right {
+    right: 8px;
+  }
+
+  .side[aria-pressed="true"] {
+    background: #fff;
+    color: #212121;
+  }
+
+  .side:focus-visible {
+    outline: 2px solid var(--wtl-accent);
+    outline-offset: 2px;
   }
 
   .badge {
@@ -585,12 +704,13 @@ export const cardStyles = css`
     outline-offset: 2px;
   }
 
-  /* Below 320 px the full pill (six 40 px controls and the 46 px play
-     button) would run past the stage's edges. The step buttons go first:
-     the scrubber and the arrow keys still step one frame, and what stays
-     keeps a 36 px target, the play button 40 px. Measured against the
+  /* The full pill (seven 40 px controls, the 46 px play button and the
+     speed) is 400 px wide, so on a phone it closes its gaps and keeps a
+     36 px target each, the play button 40 px: 345 px. Below 360 px the
+     step buttons go too: the scrubber and the arrow keys still step one
+     frame, and the 268 px left fit a 280 px card. Measured against the
      stage, which is the pill's containing block, not the card. */
-  @container wtl-stage (inline-size < 320px) {
+  @container wtl-stage (inline-size < 430px) {
     .controls {
       gap: 0;
       padding: 2px 4px;
@@ -599,8 +719,8 @@ export const cardStyles = css`
       --mdc-icon-size: 18px;
     }
 
-    .controls .step {
-      display: none;
+    .controls .sep {
+      margin: 0 2px;
     }
 
     .controls .play {
@@ -612,6 +732,13 @@ export const cardStyles = css`
     .speed {
       min-width: 36px;
       padding: 6px 4px;
+    }
+  }
+
+  @container wtl-stage (inline-size < 360px) {
+    .controls .step,
+    .controls .sep {
+      display: none;
     }
   }
 
@@ -732,7 +859,8 @@ export const cardStyles = css`
 
   /* Lit while the playback repeats, the way .now is lit while live. */
   .loop.on,
-  .daily.on {
+  .daily.on,
+  .compare-toggle.on {
     color: var(--wtl-accent);
   }
 
@@ -1697,6 +1825,19 @@ export const cardStyles = css`
   }
 
   /* --- responsive -------------------------------------------------- */
+
+  /* With the pill over the picture (400 px, so its edges are at W/2 +/- 200)
+     a block in a bottom corner, 8 px in and about 230 px wide, reaches it on
+     any card under about 890 px. There the blocks stand on top of the pill's
+     row: 8 px off the bottom, 50 px high, 8 px of gap. Above the two queries
+     below, which move the blocks to the top on narrow cards and win by
+     coming later. */
+  @container wtl-card (620px < inline-size < 900px) {
+    .readouts.over-pill .readout {
+      bottom: 66px;
+      max-block-size: calc(100% - 106px);
+    }
+  }
 
   /* Two blocks run out of room sooner than one, so the pair gets its own
      breakpoint rather than inheriting the number below.

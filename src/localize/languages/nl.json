@@ -33,6 +33,15 @@
     "label": "Eén beeld per dag om",
     "none": "Geen enkele dag heeft een beeld binnen twee uur van {v}. Kies een ander tijdstip."
   },
+  "compare": {
+    "open": "Twee momenten vergelijken",
+    "close": "Vergelijking sluiten",
+    "divider": "Scheidingslijn tussen de twee beelden",
+    "sides": "Welk beeld de tijdlijn verplaatst",
+    "left": "Linkerbeeld: {v}",
+    "right": "Rechterbeeld: {v}",
+    "pick": "Dit beeld met de tijdlijn verplaatsen"
+  },
   "track": {
     "label": "Positie op de tijdlijn"
   },
@@ -75,6 +84,7 @@
       "show_sun": "Markeert op de tijdlijn en in de grafieken de uren tussen zonsondergang en zonsopgang op je Home Assistant-locatie.",
       "show_timezone": "Voegt de tijdzone toe aan de datum en tijd op het beeld. De kaart toont de tijdzone van Home Assistant, niet die van je browser.",
       "show_export": "Voegt een exportknop toe aan de afspeelbalk. Home Assistant maakt de video en slaat deze op in de mediamap.",
+      "show_compare": "Voegt een knop toe die twee momenten in één beeld toont, met een scheidingslijn die je kunt verslepen.",
       "day_timeline": "De tijdlijn toont de gekozen dag, met een datumkiezer en pijlen om van dag te wisselen. Schakel dit uit om het hele archief op één tijdlijn te tonen.",
       "one_per_day": "Begint met één beeld per dag, altijd rond hetzelfde tijdstip. De kalenderknop op de kaart zet dit aan en uit.",
       "daily_time": "Dagen zonder beeld binnen twee uur van dit tijdstip worden overgeslagen.",
@@ -87,6 +97,7 @@
     "overlay_title": "Kop",
     "overlay_title_left": "Kop",
     "show_export": "Video-export aanbieden",
+    "show_compare": "Voor-en-navergelijking aanbieden",
     "groups": {
       "right": "Metingen rechts",
       "left": "Metingen links",

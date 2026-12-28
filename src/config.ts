@@ -34,6 +34,7 @@ export const DEFAULTS = {
   graph_hours: 24,
   deflicker: 50,
   show_export: true,
+  show_compare: true,
   title_size: "small",
   show_name: true,
   day_timeline: true,

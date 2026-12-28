@@ -18,6 +18,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { cardStyles } from "./card-styles";
 import { DEFAULTS, type NormalisedConfig, normaliseConfig, rowGraphHours, SPEEDS } from "./config";
 import { Coalescer } from "./coalesce";
+import { type Comparison, farDay, type Side, SIDES, splitAt } from "./compare";
 import {
   CARD_TAG,
   CARD_VERSION,
@@ -110,6 +111,7 @@ import {
   nextPresent,
   type PlaybackCadence,
   playbackCadence,
+  positionOf,
   prefetchDepth,
   PrefetchRing,
   prefetchWindow,
@@ -315,6 +317,13 @@ export class WebcamTimelapseCard extends LitElement {
    */
   @state() private folded = new Set<ReadoutSide>();
 
+  // --- before and after ---
+  @state() private comparison: Comparison | undefined;
+  /** Where the divider is, in percent of the picture's width. */
+  @state() private split = 50;
+  /** A drag of the divider, and where it was before. */
+  private splitDrag: { pointer: number; before: number } | undefined;
+
   // --- video export ---
   @state() private exportOpen = false;
   /**
@@ -497,6 +506,7 @@ export class WebcamTimelapseCard extends LitElement {
       // again. Any other change keeps it: the frame on screen is not
       // loaded again, and the export panel needs its size.
       this.frameSize = null;
+      this.comparison = undefined;
       this.applyAspect(readAspect(this.config.camera_entity));
     }
     // Also sizes the ring for the speed the card actually starts at. Left at
@@ -647,12 +657,7 @@ export class WebcamTimelapseCard extends LitElement {
       this.position =
         wasAtEnd || slot === null || index.t0 === null
           ? this.lastPosition
-          : this.snap(
-              Math.min(
-                Math.max(Math.round((slot - index.t0) / index.step), 0),
-                Math.max(0, index.count - 1),
-              ),
-            );
+          : this.snap(positionOf(index, slot));
       this.moveExportRange(before, index);
       // The layers only exist once the index says there is something to
       // show, so the first paint has to be kicked after this render.
@@ -775,6 +780,8 @@ export class WebcamTimelapseCard extends LitElement {
   }
 
   private get fadeDuration(): number {
+    // Changing sides: the new frame is on screen already, held above it.
+    if (this.changingSide) return 0;
     return fadeDurationMs(this.speed, this.frameDelay, {
       playing: this.playing,
       reducedMotion: prefersReducedMotion(),
@@ -1578,6 +1585,112 @@ export class WebcamTimelapseCard extends LitElement {
     if (next !== null) this.goTo(next);
   }
 
+  // --- before and after --------------------------------------------
+
+  /** Both sides are held for the moment it takes to change between them. */
+  private get changingSide(): boolean {
+    const { left, right } = this.comparison?.held ?? {};
+    return left !== undefined && right !== undefined;
+  }
+
+  private toggleCompare = (): void => {
+    if (this.comparison) {
+      this.comparison = undefined;
+      return;
+    }
+    // One thing at a time on the picture: the crop window is dragged there too.
+    if (this.exportOpen) this.toggleExport();
+    this.split = 50;
+    const far = farDay(this.days, this.position);
+    // One day so far: compare with its first frame.
+    const position =
+      far === null
+        ? (nextPresent(this.playable, 0) ?? 0)
+        : this.daily
+          ? this.snap(far.day.from)
+          : sameTimeOn(this.index, this.present, far.day, this.position, this.timeZone);
+    const slot = slotAt(this.index, position);
+    if (slot === null) return;
+    const side = far?.side ?? "left";
+    this.comparison = {
+      active: side === "left" ? "right" : "left",
+      held: { [side]: { slot } },
+    };
+    void this.stillFrame(slot).then((src) => {
+      const held = this.comparison?.held[side];
+      if (this.comparison && held?.slot === slot && held.src === undefined) {
+        this.comparison = {
+          ...this.comparison,
+          held: { ...this.comparison.held, [side]: { slot, src } },
+        };
+      }
+    });
+  };
+
+  /**
+   * Let the timeline move the other side. The side it leaves is held where
+   * it was, and the new one stays held until the layers underneath have
+   * painted its frame, so neither half shows the other's picture meanwhile.
+   */
+  private async pickSide(side: Side): Promise<void> {
+    const leaving = this.comparison?.active;
+    const slot = slotAt(this.index, this.position);
+    if (leaving === undefined || leaving === side || slot === null) return;
+    this.playing = false;
+    this.stopPlayback();
+    const src = await this.stillFrame(slot);
+    const current = this.comparison;
+    const target = current?.held[side];
+    if (!current || current.active !== leaving || !target) return;
+    this.comparison = { active: side, held: { ...current.held, [leaving]: { slot, src } } };
+    this.position = this.snap(positionOf(this.index, target.slot));
+    await this.swapInFrame();
+    if (this.comparison?.active !== side) return;
+    const { [side]: _shown, ...held } = this.comparison.held;
+    this.comparison = { active: side, held };
+  }
+
+  /** A frame for a side that holds still, decoded, at the size it shows at. */
+  private async stillFrame(slot: number): Promise<string | null> {
+    const stored = urlAt(this.index, positionOf(this.index, slot));
+    if (stored === null) return null;
+    const width = this.frameWidth;
+    const src =
+      (await this.cacheFor(width).get(sizedUrl(stored, width))) ?? (await this.frames.get(stored));
+    if (src === null) return null;
+    const image = new Image();
+    image.src = src;
+    await image.decode().catch(() => undefined);
+    return src;
+  }
+
+  private onSplitDown = (event: PointerEvent): void => {
+    if (event.button !== 0) return;
+    this.splitDrag = { pointer: event.pointerId, before: this.split };
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+  };
+
+  private onSplitMove = (event: PointerEvent): void => {
+    if (this.splitDrag?.pointer !== event.pointerId) return;
+    this.split = splitAt(
+      event.clientX,
+      (event.currentTarget as HTMLElement).getBoundingClientRect(),
+    );
+  };
+
+  /** Let go, or tapped: the divider goes there. */
+  private onSplitUp = (event: PointerEvent): void => {
+    this.onSplitMove(event);
+    this.splitDrag = undefined;
+  };
+
+  /** The finger was scrolling the page: put the divider back. */
+  private onSplitCancel = (event: PointerEvent): void => {
+    if (this.splitDrag?.pointer !== event.pointerId) return;
+    this.split = this.splitDrag.before;
+    this.splitDrag = undefined;
+  };
+
   // --- video export ------------------------------------------------
 
   /** Keep a chosen range on its frames when the archive's oldest ones expire. */
@@ -1725,8 +1838,10 @@ export class WebcamTimelapseCard extends LitElement {
     this.exportOpen = !this.exportOpen;
     this.exportError = undefined;
     this.watching = false;
-    if (this.exportOpen) void this.subscribeExport();
-    else this.unsubscribeExport();
+    if (this.exportOpen) {
+      this.comparison = undefined;
+      void this.subscribeExport();
+    } else this.unsubscribeExport();
   };
 
   /**
@@ -2535,10 +2650,14 @@ export class WebcamTimelapseCard extends LitElement {
    * fight the fade, which owns opacity outright.
    */
   private get frameFilter(): string {
-    const gain = this.gains[this.position] ?? 1;
+    return this.filterAt(this.position, this.onGap);
+  }
+
+  private filterAt(position: number, gap = false): string {
+    const gain = this.gains[position] ?? 1;
     const effects: string[] = [];
     if (gain !== 1) effects.push(`brightness(${gain.toFixed(3)})`);
-    if (this.onGap) effects.push("grayscale(0.5)", "brightness(0.5)");
+    if (gap) effects.push("grayscale(0.5)", "brightness(0.5)");
     return effects.length > 0 ? effects.join(" ") : "none";
   }
 
@@ -2575,18 +2694,22 @@ export class WebcamTimelapseCard extends LitElement {
       >
         <div
           class="layers"
-          role="button"
-          tabindex="0"
-          aria-label=${this.t(
-            this.config?.tap_fullscreen ? "actions.show_fullscreen" : "actions.show_camera",
-          )}
+          role=${this.comparison ? "presentation" : "button"}
+          tabindex=${this.comparison ? nothing : "0"}
+          aria-label=${
+            this.comparison
+              ? nothing
+              : this.t(
+                  this.config?.tap_fullscreen ? "actions.show_fullscreen" : "actions.show_camera",
+                )
+          }
           @keydown=${(event: KeyboardEvent) =>
             this.onActivateKey(event, this.config!.camera_entity)}
         >
           <img class="layer a" alt="" decoding="async" fetchpriority="high" />
           <img class="layer b" alt="" decoding="async" fetchpriority="high" />
         </div>
-        ${this.renderCropMask()}
+        ${this.renderCropMask()} ${this.renderComparison()}
         ${
           this.frameError
             ? html`<div class="empty">
@@ -2596,7 +2719,7 @@ export class WebcamTimelapseCard extends LitElement {
             : nothing
         }
         ${
-          slot !== null
+          slot !== null && !this.comparison
             ? html`<div class="stamp">
               <time datetime=${new Date(slot * 1000).toISOString()}>
                 ${formatStamp(slot, this.timeZone, this.language, this.config?.show_timezone)}
@@ -2604,18 +2727,91 @@ export class WebcamTimelapseCard extends LitElement {
             </div>`
             : nothing
         }
-        ${slot !== null ? this.renderReadouts(slot) : nothing}
+        ${slot !== null && !this.comparison ? this.renderReadouts(slot) : nothing}
+        ${this.comparison ? this.renderSides(this.comparison) : nothing}
         ${
-          this.onGap
-            ? html`<div class="badge gap">${this.t("badge.gap")}</div>`
-            : this.atLive
-              ? html`<div class="badge live">${this.t("badge.live")}</div>`
-              : nothing
+          this.comparison
+            ? nothing
+            : this.onGap
+              ? html`<div class="badge gap">${this.t("badge.gap")}</div>`
+              : this.atLive
+                ? html`<div class="badge live">${this.t("badge.live")}</div>`
+                : nothing
         }
         ${this.config?.day_timeline ? nothing : this.renderControls()}
         ${this.renderPlayer()}
       </div>
     `;
+  }
+
+  /**
+   * The side that holds still, over the frame the timeline moves, and the
+   * divider between them. A slider for the keyboard and screen readers, a
+   * drag anywhere on the picture for the pointer: a phone moves a native
+   * slider only by its thumb, which here would be a line one pixel wide.
+   */
+  private renderComparison(): TemplateResult | typeof nothing {
+    const comparison = this.comparison;
+    if (!comparison) return nothing;
+    return html`<div
+      class="compare"
+      style="--wtl-split:${this.split}%"
+      @pointerdown=${this.onSplitDown}
+      @pointermove=${this.onSplitMove}
+      @pointerup=${this.onSplitUp}
+      @pointercancel=${this.onSplitCancel}
+    >
+      ${SIDES.map((side) => {
+        const held = comparison.held[side];
+        if (!held || held.src === undefined) return nothing;
+        return held.src === null
+          ? html`<div class="half ${side} empty">${this.t("empty.frame_failed")}</div>`
+          : html`<img
+              class="half ${side}"
+              alt=""
+              draggable="false"
+              style="filter:${this.filterAt(positionOf(this.index, held.slot))}"
+              .src=${held.src}
+            />`;
+      })}
+      <input
+        type="range"
+        min="0"
+        max="100"
+        .value=${String(this.split)}
+        aria-label=${this.t("compare.divider")}
+        aria-valuetext="${this.split} %"
+        @input=${(event: Event) => {
+          this.split = Number((event.target as HTMLInputElement).value);
+        }}
+      />
+      <span class="divider" aria-hidden="true"
+        ><ha-icon icon="mdi:arrow-split-vertical"></ha-icon
+      ></span>
+    </div>`;
+  }
+
+  /** Each side's date, and the choice of the one the timeline moves. */
+  private renderSides(comparison: Comparison): TemplateResult {
+    return html`<div role="group" aria-label=${this.t("compare.sides")}>
+      ${SIDES.map((side) => {
+        const active = comparison.active === side;
+        const slot = active ? slotAt(this.index, this.position) : comparison.held[side]?.slot;
+        const date =
+          slot === null || slot === undefined
+            ? "–"
+            : formatStamp(slot, this.timeZone, this.language, this.config?.show_timezone);
+        return html`<button
+          class="side ${side}"
+          aria-pressed=${active ? "true" : "false"}
+          aria-label=${this.t(`compare.${side}`, date)}
+          title=${this.t("compare.pick")}
+          @click=${() => void this.pickSide(side)}
+        >
+          ${date}
+        </button>`;
+      })}
+    </div>`;
   }
 
   /**
@@ -2631,7 +2827,12 @@ export class WebcamTimelapseCard extends LitElement {
     const groups = overlayGroups(this.config);
     if (groups.length === 0) return nothing;
 
-    return html`<div class="readouts ${groups.length > 1 ? "pair" : ""}">
+    const classes = [
+      "readouts",
+      ...(groups.length > 1 ? ["pair"] : []),
+      ...(this.config?.day_timeline ? [] : ["over-pill"]),
+    ];
+    return html`<div class=${classes.join(" ")}>
       ${groups.map((group) => this.renderReadout(slot, group))}
     </div>`;
   }
@@ -2892,7 +3093,8 @@ export class WebcamTimelapseCard extends LitElement {
 
   /** A tap on the picture: full screen, or the camera's dialog. */
   private activatePicture(): void {
-    if (!this.config) return;
+    // While comparing, a tap moves the divider.
+    if (!this.config || this.comparison) return;
     if (this.config.tap_fullscreen) this.openFullscreen();
     else this.fireMoreInfo(this.config.camera_entity);
   }
@@ -2975,7 +3177,7 @@ export class WebcamTimelapseCard extends LitElement {
           ${this.speed}×
         </button>
         ${this.renderLoopButton()}
-        ${this.renderDailyButton()}
+        ${this.renderDailyButton()} ${this.renderCompareButton()}
         <ha-icon-button .label=${this.t("controls.now")} @click=${this.jumpToNow}>
           <ha-icon icon="mdi:update"></ha-icon>
         </ha-icon-button>
@@ -3044,7 +3246,7 @@ export class WebcamTimelapseCard extends LitElement {
           >
             ${this.speed}×
           </button>
-          ${this.renderLoopButton()} ${this.renderDailyButton()}
+          ${this.renderLoopButton()} ${this.renderDailyButton()} ${this.renderCompareButton()}
           <button
             class="now ${this.atLive ? "on" : ""}"
             aria-pressed=${this.atLive ? "true" : "false"}
@@ -3067,6 +3269,19 @@ export class WebcamTimelapseCard extends LitElement {
         </div>
       </div>
     `;
+  }
+
+  private renderCompareButton(): TemplateResult | typeof nothing {
+    if (this.config?.show_compare !== true) return nothing;
+    const on = this.comparison !== undefined;
+    return html`<ha-icon-button
+      class="compare-toggle ${on ? "on" : ""}"
+      .label=${this.t(on ? "compare.close" : "compare.open")}
+      aria-pressed=${on ? "true" : "false"}
+      @click=${this.toggleCompare}
+    >
+      <ha-icon icon="mdi:compare"></ha-icon>
+    </ha-icon-button>`;
   }
 
   /** Switches between every frame and one picture per day. */

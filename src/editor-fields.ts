@@ -99,6 +99,7 @@ export const GROUP_FIELDS: Record<PlainGroup, readonly EditorField[]> = {
     { name: "loop", selector: { boolean: {} } },
     { name: "tap_fullscreen", selector: { boolean: {} } },
     { name: "deflicker", selector: { number: { min: 0, max: 100, step: 5, mode: "slider" } } },
+    { name: "show_compare", selector: { boolean: {} } },
     { name: "show_export", selector: { boolean: {} } },
   ],
 };
