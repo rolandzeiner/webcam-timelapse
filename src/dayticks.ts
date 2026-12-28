@@ -15,7 +15,7 @@ export interface DayTick {
   left: number;
   /** Localised label, e.g. "Samstag 01.08." */
   label: string;
-  /** First day of a month gets a heavier tick and always keeps its label. */
+  /** First day of a month gets a heavier tick and the first claim to a label. */
   isMonthStart: boolean;
 }
 
@@ -111,10 +111,30 @@ export function labelWidthFor(trackPx: number): LabelWidth {
   return "date";
 }
 
-/** How many days to skip between labels so they do not collide. */
-export function labelEvery(dayCount: number, trackPx: number, minLabelPx: number): number {
-  const fits = Math.max(1, Math.floor(trackPx / minLabelPx));
-  return Math.max(1, Math.ceil(dayCount / fits));
+/**
+ * Which of the marks at `px` get a label, so that no two labels overlap and
+ * none runs past an end of the track.
+ *
+ * Month starts choose first: they carry the most orientation per pixel on a
+ * long timeline. The other days fill the room between them, left to right.
+ */
+export function labelledMarks(
+  px: readonly number[],
+  isMonthStart: readonly boolean[],
+  trackPx: number,
+  labelPx: number,
+): Set<number> {
+  const chosen = new Set<number>();
+  const place = (n: number): void => {
+    const at = px[n]!;
+    if (at < labelPx / 2 || at > trackPx - labelPx / 2) return;
+    for (const other of chosen) if (Math.abs(px[other]! - at) < labelPx) return;
+    chosen.add(n);
+  };
+  for (const first of [true, false]) {
+    for (let n = 0; n < px.length; n++) if (isMonthStart[n] === first) place(n);
+  }
+  return chosen;
 }
 
 /**
@@ -205,21 +225,21 @@ export function dayTicks(
 
   const boundaries = dateBoundaries(index.t0, index.step, index.count, timeZone);
 
-  const every = labelEvery(boundaries.length, trackPx, minLabelPx);
   const lastPosition = Math.max(1, index.count - 1);
+  const monthStarts = boundaries.map((boundary) => boundary.date.endsWith("-01"));
+  const labelled = labelledMarks(
+    boundaries.map((boundary) => (boundary.position / lastPosition) * trackPx),
+    monthStarts,
+    trackPx,
+    minLabelPx,
+  );
 
-  return boundaries.map((boundary, n) => {
-    const isMonthStart = boundary.date.endsWith("-01");
-    // Month starts always keep their label: they carry the most
-    // orientation per pixel on a long timeline.
-    const labelled = isMonthStart || n % every === 0;
-    return {
-      position: boundary.position,
-      left: (boundary.position / lastPosition) * 100,
-      label: labelled ? formatLabel(boundary.slot, timeZone, language, width) : "",
-      isMonthStart,
-    };
-  });
+  return boundaries.map((boundary, n) => ({
+    position: boundary.position,
+    left: (boundary.position / lastPosition) * 100,
+    label: labelled.has(n) ? formatLabel(boundary.slot, timeZone, language, width) : "",
+    isMonthStart: monthStarts[n]!,
+  }));
 }
 
 /**
