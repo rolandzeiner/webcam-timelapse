@@ -4,7 +4,7 @@
 
 [tool.ruff]
 # MUST equal the OLDEST Python we support, NOT the interpreter CI runs.
-# `hacs.json` promises Home Assistant >= 2025.5.0, which runs on
+# `hacs.json` promises Home Assistant >= 2025.11.0, which runs on
 # Python 3.13. Pointing this at the CI pin (3.14) authorises ruff to
 # rewrite code into syntax those users cannot parse, and then leaves it
 # unflagged — that is how wiener-linien-austria v1.7.1 shipped PEP 758

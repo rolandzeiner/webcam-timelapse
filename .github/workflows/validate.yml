@@ -31,7 +31,7 @@ jobs:
 
   compile-floor-python:
     # Every other job runs the newest interpreter (3.14). `hacs.json` promises
-    # Home Assistant >= 2025.5.0, which runs on Python 3.13 —
+    # Home Assistant >= 2025.11.0, which runs on Python 3.13 —
     # so without this job the whole gate is blind to syntax that parses on 3.14
     # but not on the floor, and CI goes green on code your users cannot import.
     # wiener-linien-austria v1.7.1 shipped exactly that.
