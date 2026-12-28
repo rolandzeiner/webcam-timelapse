@@ -15,7 +15,6 @@ from urllib.parse import urlparse
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
-    CONF_NAME,
     CONF_PASSWORD,
     CONF_URL,
     CONF_USERNAME,
@@ -136,7 +135,6 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         #: or the camera entity they are taken from.
         self.image_url: str | None = config.get(CONF_URL)
         self.source_camera: str | None = config.get(CONF_SOURCE_CAMERA)
-        self.camera_name: str = config.get(CONF_NAME, entry.title)
         self.interval_minutes: int = config.get(
             CONF_CAPTURE_INTERVAL, DEFAULT_CAPTURE_INTERVAL
         )
@@ -181,7 +179,6 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # Live-capture state
         self.last_frame: bytes | None = None
-        self.last_frame_slot: int | None = None
         #: Width and height of the newest stored frame, for the card's export
         #: panel and its choice of sizes: the card itself may only ever see
         #: the smaller copies. Read from the newest frame once, then kept up
@@ -539,7 +536,6 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self.hass.async_add_executor_job(_persist)
 
             self.last_frame = frame.data
-            self.last_frame_slot = slot
             self.frame_size = (frame.width, frame.height)
             return True
 

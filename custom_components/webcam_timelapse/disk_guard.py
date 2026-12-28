@@ -102,7 +102,6 @@ class DiskGuard:
         self.settings: dict[str, Any] = dict(DEFAULTS)
         #: True while ``stop_capture`` holds every camera's captures.
         self.capture_blocked = False
-        self.last_plan: DiskPlan | None = None
         self._unsub: Callable[[], None] | None = None
         self._entries: set[str] = set()
 
@@ -176,7 +175,6 @@ class DiskGuard:
         if settings[CONF_MIN_FREE_PERCENT] <= 0 and settings[CONF_TOTAL_CAP_GB] <= 0:
             # The rule is off (the default): no archive is measured, and a
             # hold left from before it was turned off is lifted.
-            self.last_plan = None
             if self.capture_blocked:
                 self._set_blocked(False)
                 for camera in cameras:
@@ -234,7 +232,6 @@ class DiskGuard:
             return worst, deleted, pruned
 
         plan, deleted, pruned = await self.hass.async_add_executor_job(_work)
-        self.last_plan = plan
 
         stop = settings[CONF_LOW_DISK_ACTION] == LOW_DISK_STOP
         self._set_blocked(plan.needed and stop)
