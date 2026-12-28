@@ -950,6 +950,10 @@ class VideoExporter:
 
     async def _async_run(self, options: ExportOptions) -> dict[str, Any]:
         """Render, keeping the status in step with what happens."""
+        # Set here, not only in async_start(): the task starts eagerly, and an
+        # executor job that finishes quickly enough does not pause it. A cancel
+        # arriving meanwhile would find no task and be dropped.
+        self._task = asyncio.current_task()
         self._status = ExportStatus(state=STATE_RUNNING)
         self._notify()
         try:

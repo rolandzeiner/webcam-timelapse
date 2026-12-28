@@ -226,9 +226,16 @@ def no_wall_clock_capture(request: pytest.FixtureRequest) -> Generator[None]:
     if request.node.get_closest_marker("real_capture_schedule"):
         yield
         return
-    with patch(
-        "custom_components.webcam_timelapse.coordinator.async_track_time_change",
-        return_value=lambda: None,
+    with (
+        patch(
+            "custom_components.webcam_timelapse.coordinator.async_track_time_change",
+            return_value=lambda: None,
+        ),
+        patch(
+            "custom_components.webcam_timelapse.coordinator."
+            "async_track_utc_time_change",
+            return_value=lambda: None,
+        ),
     ):
         yield
 

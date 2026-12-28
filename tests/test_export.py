@@ -646,6 +646,37 @@ async def test_cancel_stops_the_export_and_removes_the_partial_file(
     assert list((media_dir / "webcam_timelapse" / "test_cam").iterdir()) == []
 
 
+async def test_cancel_reaches_an_export_that_has_not_paused_yet(
+    hass: HomeAssistant, exporter: VideoExporter
+) -> None:
+    """An executor job that is done at once lets the export run on unpaused.
+
+    The task starts eagerly, so all of that happens before async_start() has
+    its task back. A worker thread quick enough does this now and then on a
+    busy machine; here every job is done at once.
+    """
+
+    def _done_at_once(target: Any, *args: Any) -> asyncio.Future[Any]:
+        job = hass.loop.create_future()
+        job.set_result(target(*args))
+        return job
+
+    def _listener(status: dict[str, Any]) -> None:
+        if status["state"] == "running" and status["total"]:
+            assert exporter.async_cancel() is True
+
+    exporter.async_subscribe(_listener)
+
+    with (
+        patch.object(hass, "async_add_executor_job", _done_at_once),
+        pytest.raises(ExportError) as err,
+    ):
+        await exporter.async_export(ExportOptions())
+
+    assert err.value.translation_key == "export_cancelled"
+    assert exporter.status.state == "cancelled"
+
+
 async def test_cancel_with_nothing_running_is_a_no_op(exporter: VideoExporter) -> None:
     assert exporter.async_cancel() is False
 
