@@ -524,7 +524,9 @@ padding-top: 6px;
 }
 .day-tools {
 display: flex;
+flex-wrap: wrap;
 align-items: center;
+justify-content: flex-end;
 gap: 2px;
 margin-inline-start: auto;
 }

@@ -804,7 +804,9 @@ export const cardStyles = css`
      they drop under the date together instead of one by one. */
   .day-tools {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 2px;
     margin-inline-start: auto;
   }
