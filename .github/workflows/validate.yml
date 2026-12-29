@@ -31,7 +31,7 @@ jobs:
 
   compile-floor-python:
     # Every other job runs the newest interpreter (3.14). `hacs.json` promises
-    # Home Assistant >= 2025.5.0, which runs on Python 3.13 —
+    # Home Assistant >= 2025.11.0, which runs on Python 3.13 —
     # so without this job the whole gate is blind to syntax that parses on 3.14
     # but not on the floor, and CI goes green on code your users cannot import.
     # wiener-linien-austria v1.7.1 shipped exactly that.
@@ -76,15 +76,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          # Pinned to 3.14 — HA core 2026.5.0 requires Python ≥3.14.2,
-          # and PHACC 0.13.317+ wraps that HA. The earlier pyo3 0.24
-          # build blocker on 3.14 is gone: orjson 3.11.8, Pillow 12.2.0,
-          # and pydantic-core 2.46.2 all ship cp314 wheels (verified
-          # 2026-05-07). Bump again once HA core jumps to 3.15, together
-          # with the PHACC floor in `requirements_test.txt` — those two
-          # are the "runtime" axis and move together.
+          # The Python of the newest Home Assistant, which the test package
+          # in `requirements_test.txt` pins. Bump it when HA core moves to
+          # 3.15: this is the "runtime" axis.
           #
-          # Do NOT bump `pyproject.toml ruff target-version` with them.
+          # Do NOT bump `pyproject.toml ruff target-version` with it.
           # That is the "floor" axis: it tracks the OLDEST Python the
           # `hacs.json` HA floor supports, and is deliberately lower than
           # this pin. See the `compile-floor-python` job above.
@@ -92,13 +88,13 @@ jobs:
       - name: Install uv
         # uv replaces pip for resolution + install: faster, cached, and
         # consistent with the local dev workflow (uv-built venvs). Its
-        # resolver surfaces hard PHACC transitive pins (e.g.
-        # pytest-asyncio==1.4.0) clearly, so the test-floor lockstep holds.
+        # resolver says clearly which pin of the test package a line in
+        # `requirements_test.txt` contradicts.
         #
         # Pin the EXACT version. setup-uv stopped publishing rolling
         # major tags after v7 — `@v8` / `@v9` do not resolve and fail the
         # job with "unable to find version". Only `vX.Y.Z` tags exist.
-        uses: astral-sh/setup-uv@v10.4.1
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - name: Install dependencies
@@ -117,7 +113,10 @@ jobs:
       - name: Run mypy (strict)
         run: mypy --strict --ignore-missing-imports custom_components/webcam_timelapse
       - name: Run tests
-        run: pytest tests/ -v
+        # Four pytest-xdist workers (the test package brings the plugin): 26 s -> 12 s on
+        # an 8-core Mac, 2026-12; eight were no faster. Not in pytest.ini,
+        # where starting the workers would slow every single-file run.
+        run: pytest tests/ -v -n 4
 
   validate-card:
     # Rebuilds the Lovelace card bundle from src/ and verifies the output
@@ -139,7 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: voidzero-dev/setup-vp@v1.22.0
+      - uses: voidzero-dev/setup-vp@v1.23.3
         # Installs the global vp CLI, Node and npm (from devEngines), and
         # caches npm's store. Install runs as its own step below so the
         # lockfile is enforced explicitly.

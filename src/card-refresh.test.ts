@@ -9,7 +9,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import "./webcam-timelapse-card";
-import { CARD_TAG, CARD_VERSION, WS_INDEX } from "./const";
+import {
+  CARD_TAG,
+  CARD_VERSION,
+  HISTORY_REFRESH_SECONDS,
+  MAX_INDEX_POLL_SECONDS,
+  WS_INDEX,
+} from "./const";
 import type { FrameIndex } from "./frames";
 import type { HomeAssistant } from "./types";
 
@@ -38,12 +44,12 @@ const INDEX: FrameIndex = {
 
 /** Every answer arrives on a zero-delay timer, so a test decides whether
  *  it lands before or after the card is removed. */
-function hass(): HomeAssistant {
+function hass(index: FrameIndex = INDEX): HomeAssistant {
   const callWS = vi.fn(
     (msg: { type: string }) =>
       new Promise((resolve) => {
         setTimeout(() => {
-          if (msg.type === WS_INDEX) resolve(INDEX);
+          if (msg.type === WS_INDEX) resolve(index);
           else if (msg.type === "webcam_timelapse/card_version") resolve({ version: CARD_VERSION });
           else resolve({ luma: [] });
         }, 0);
@@ -94,6 +100,15 @@ describe("frame index polling", () => {
     await advance(el, 2 * INTERVAL_MS);
     expect(indexCalls(h)).toBe(before);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not wait a whole day for the next frame of a daily archive", async () => {
+    const h = hass({ ...INDEX, step: 86_400 });
+    const el = await mount(h);
+    await advance(el, 0);
+    const before = indexCalls(h);
+    await advance(el, MAX_INDEX_POLL_SECONDS * 1000 + 15_000);
+    expect(indexCalls(h)).toBe(before + 1);
   });
 
   it("starts again when the card comes back", async () => {
@@ -174,4 +189,66 @@ describe("edit-dialog preview", () => {
     const preview = await mountPreview(hassWith(FRAMES, CARD_VERSION), true, { autoplay: true });
     expect(playLabel(preview)).toBe("Play");
   });
+});
+
+describe("the readings", () => {
+  /** Days back each history call asked for, and for which entities. */
+  const asked = (h: HomeAssistant): { days: number; ids: string[] }[] =>
+    (h.callWS as ReturnType<typeof vi.fn>).mock.calls
+      .map((call) => call[0] as { type: string; [key: string]: unknown })
+      .filter((msg) => msg.type === "history/history_during_period")
+      .map((msg) => ({
+        days: Math.round(
+          (Date.parse(msg.end_time as string) - Date.parse(msg.start_time as string)) / 86_400_000,
+        ),
+        ids: msg.entity_ids as string[],
+      }));
+
+  async function mountWithRow(h: HomeAssistant, entity: string): Promise<Card> {
+    const el = document.createElement(CARD_TAG) as Card;
+    el.setConfig(withRow(entity));
+    el.hass = h;
+    document.body.appendChild(el);
+    await advance(el, 0);
+    await advance(el, 0);
+    return el;
+  }
+  const withRow = (entity: string): unknown => ({
+    type: `custom:${CARD_TAG}`,
+    camera_entity: "camera.garden",
+    entities: [{ entity }],
+  });
+
+  it("reach back as far as the archive, from the first load on", async () => {
+    const h = hass({ ...FRAMES, retention_days: 90 });
+    await mountWithRow(h, "sensor.reach");
+    expect(asked(h).map((call) => call.days)).toEqual([92]);
+  });
+
+  it("follow a card that stays open, but not with every frame", async () => {
+    const h = hass(FRAMES);
+    const el = await mountWithRow(h, "sensor.follow");
+    await advance(el, 2 * INTERVAL_MS);
+    expect(asked(h)).toHaveLength(1);
+    await advance(el, HISTORY_REFRESH_SECONDS * 1000 + INTERVAL_MS);
+    expect(asked(h)).toHaveLength(2);
+  });
+
+  it("are there at once for a row added in the editor", async () => {
+    const h = hass(FRAMES);
+    const el = await mountWithRow(h, "sensor.first");
+    el.setConfig(withRow("sensor.second"));
+    await advance(el, 0);
+    expect(asked(h).at(-1)!.ids).toEqual(["sensor.second"]);
+  });
+});
+
+it("asks for the other camera's frames when the editor switches cameras", async () => {
+  const h = hass(FRAMES);
+  const el = await mount(h);
+  await advance(el, 0);
+  const before = indexCalls(h);
+  el.setConfig({ type: `custom:${CARD_TAG}`, camera_entity: "camera.street" });
+  await advance(el, 0);
+  expect(indexCalls(h)).toBe(before + 1);
 });

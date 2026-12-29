@@ -79,6 +79,10 @@ export_video:
           step: 1
           mode: slider
           unit_of_measurement: "%"
+    timestamp_timezone:
+      default: false
+      selector:
+        boolean:
     overlay:
       selector:
         object:
@@ -135,3 +139,6 @@ export_video:
           min: 1
           max: 60
           mode: box
+    daily_time:
+      selector:
+        time:

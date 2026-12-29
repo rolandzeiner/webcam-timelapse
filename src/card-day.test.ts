@@ -164,6 +164,14 @@ describe("the day timeline", () => {
     expect(root(el).querySelector(".clock")!.textContent).toContain("11:50");
   });
 
+  it("names the timezone on the picture only when asked", async () => {
+    const zone = /GMT\+1|CET/;
+    const stamp = (el: Card): string => root(el).querySelector(".stamp")!.textContent;
+    expect(stamp(await mount())).not.toMatch(zone);
+    document.body.innerHTML = "";
+    expect(stamp(await mount({ show_timezone: true }))).toMatch(zone);
+  });
+
   it("goes back to the live edge with the now button", async () => {
     const el = await mount();
     dayButtons(el)[0]!.click();

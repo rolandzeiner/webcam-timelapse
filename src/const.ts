@@ -6,7 +6,7 @@
  * CARD_VERSION to that manifest, and tests/test_versions.py enforces the
  * remaining pair. Bump both in the same commit.
  */
-export const CARD_VERSION = "1.3.1";
+export const CARD_VERSION = "1.4.0";
 
 /** Custom element tag, and the `type:` users put in their card config. */
 export const CARD_TAG = "webcam-timelapse-card";
@@ -20,3 +20,9 @@ export const WS_EXPORT_SUBSCRIBE = "webcam_timelapse/export/subscribe";
 export const WS_EXPORT_CANCEL = "webcam_timelapse/export/cancel";
 /** Home Assistant's own command for turning a media id into a URL. */
 export const WS_RESOLVE_MEDIA = "media_source/resolve_media";
+
+/** The longest an open card waits before it asks for new frames. */
+export const MAX_INDEX_POLL_SECONDS = 600;
+
+/** How often an open card fetches the readings again. */
+export const HISTORY_REFRESH_SECONDS = 600;

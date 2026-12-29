@@ -4,7 +4,6 @@ import {
   dayTicks,
   formatClock,
   formatStamp,
-  labelEvery,
   labelWidthFor,
   TIME_STEPS,
   timeStepFor,
@@ -255,7 +254,7 @@ describe("tick structure", () => {
     expect(ticks.map((t) => t.left)).toEqual(ticks.map((t) => t.left).toSorted((a, b) => a - b));
   });
 
-  it("always keeps the label on a month boundary", () => {
+  it("gives a month boundary its label first", () => {
     // Spans 30 Jul → 3 Aug, so 1 August falls inside the window.
     const index = spanning("2026-07-29T22:00:00Z", 5);
     const ticks = dayTicks(index, VIENNA, "de-AT", 200);
@@ -275,17 +274,28 @@ describe("label thinning", () => {
   });
 
   it("labels every day when they all fit", () => {
-    expect(labelEvery(4, 800, 110)).toBe(1);
+    const ticks = dayTicks(spanning("2026-08-03T12:00:00Z", 4), VIENNA, "de-AT", 800);
+    expect(ticks.every((tick) => tick.label !== "")).toBe(true);
   });
 
-  it("skips days when they would collide", () => {
-    expect(labelEvery(14, 320, 110)).toBeGreaterThan(1);
-  });
-
-  it("never returns zero, which would be an infinite label", () => {
-    expect(labelEvery(0, 100, 110)).toBe(1);
-    expect(labelEvery(99, 10, 110)).toBeGreaterThanOrEqual(1);
-  });
+  it.each([2, 5, 14, 31, 60, 85, 365])(
+    "keeps the labels of %i days apart and on the track",
+    (days) => {
+      for (const [trackPx, labelPx] of [
+        [280, 58],
+        [440, 78],
+        [780, 110],
+      ] as const) {
+        const ticks = dayTicks(spanning("2026-10-05T00:00:00Z", days), VIENNA, "de-AT", trackPx);
+        const at = ticks.filter((tick) => tick.label).map((tick) => (tick.left / 100) * trackPx);
+        const apart = at.slice(1).map((px, n) => px - at[n]!);
+        expect(Math.min(...apart, labelPx)).toBe(labelPx);
+        expect(Math.min(...at)).toBeGreaterThanOrEqual(labelPx / 2);
+        expect(Math.max(...at)).toBeLessThanOrEqual(trackPx - labelPx / 2);
+        expect(at.length).toBeGreaterThan(days > 2 ? 1 : 0);
+      }
+    },
+  );
 
   it("renders every tick even when labels are thinned", () => {
     const index = spanning("2026-08-01T00:00:00Z", 14);
@@ -492,6 +502,13 @@ describe("formatting", () => {
   it("formats a scrubber stamp in the camera's timezone", () => {
     // 10:30Z is 12:30 in Vienna (CEST).
     expect(formatStamp(slot, VIENNA, "de-AT")).toContain("12:30");
+  });
+
+  it("names the timezone only when asked, following daylight saving", () => {
+    const winter = Math.floor(new Date("2026-12-01T10:30:00Z").getTime() / 1000);
+    expect(formatStamp(slot, VIENNA, "de-AT")).not.toMatch(/MESZ|GMT/);
+    expect(formatStamp(slot, VIENNA, "de-AT", true)).toMatch(/12:30.*(MESZ|GMT\+2)/);
+    expect(formatStamp(winter, VIENNA, "de-AT", true)).toMatch(/11:30.*(MEZ|GMT\+1)/);
   });
 
   it("formats a compact clock", () => {

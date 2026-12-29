@@ -179,3 +179,6 @@ custom_components/*/_dev_fixture.py
 node_modules/
 .vitest/
 coverage/
+
+# Where the test package keeps the Home Assistant config a test writes to.
+tests/testing_config/

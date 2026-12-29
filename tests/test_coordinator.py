@@ -13,15 +13,17 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.webcam_timelapse import frame_store
 from custom_components.webcam_timelapse.const import (
     ALLOWED_CAPTURE_INTERVALS,
     CAMERA_STALE_TICKS,
+    CAPTURE_RETRY_DELAYS,
     CAPTURE_SECOND_MAX,
     CAPTURE_SECOND_MIN,
     CONF_CAPTURE_INTERVAL,
+    CONF_CAPTURE_START,
     CONF_FRAMES_PATH,
     CONF_RETENTION_DAYS,
     DOMAIN,
@@ -178,7 +180,9 @@ async def test_two_entries_fetch_the_same_camera_on_their_own_seconds(
     assert late.runtime_data.data["newest_slot"] == slot
 
 
-@pytest.mark.parametrize("interval", ALLOWED_CAPTURE_INTERVALS)
+@pytest.mark.parametrize(
+    "interval", [interval for interval in ALLOWED_CAPTURE_INTERVALS if interval <= 60]
+)
 @pytest.mark.parametrize(
     ("time_zone", "minutes"),
     [
@@ -211,6 +215,51 @@ async def test_latest_capture_second_lands_in_the_slot_the_earliest_does(
     grid = (BASE + dt.timedelta(minutes=minutes)).timestamp()
     expected = frame_store.slot_for(grid + CAPTURE_SECOND_MIN, coordinator.step)
     assert frame_store.scan_slots(coordinator.frames_dir) == [expected]
+
+
+async def test_daily_capture_uses_configured_utc_time(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    await hass.config.async_set_time_zone("Asia/Kathmandu")
+    freezer.move_to(BASE)
+    entry = make_entry(**{CONF_CAPTURE_INTERVAL: 1440, CONF_CAPTURE_START: "12:45:00"})
+    assert await setup_entry(hass, entry)
+    coordinator = entry.runtime_data
+
+    await fire_tick(hass, freezer, 44)
+    mock_fetch.assert_not_called()
+    await fire_tick(hass, freezer, 45)
+    mock_fetch.return_value = fresh_result(make_jpeg(seed=9))
+    await fire_tick(hass, freezer, 45 + 1440)
+
+    first = int((BASE + dt.timedelta(minutes=45)).timestamp())
+    assert mock_fetch.call_count == 2
+    assert frame_store.scan_slots(coordinator.frames_dir) == [first, first + 86400]
+    assert coordinator.data["index"] == {"t0": first, "count": 2, "gaps": []}
+
+
+@pytest.mark.parametrize("interval", [120, 240, 360, 720])
+async def test_long_intervals_repeat_from_the_start_time(
+    hass: HomeAssistant,
+    mock_fetch: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+    interval: int,
+) -> None:
+    freezer.move_to(BASE)
+    entry = make_entry(
+        **{CONF_CAPTURE_INTERVAL: interval, CONF_CAPTURE_START: "12:45:00"}
+    )
+    assert await setup_entry(hass, entry)
+    coordinator = entry.runtime_data
+
+    for tick in range(3):
+        mock_fetch.return_value = fresh_result(make_jpeg(seed=tick))
+        await fire_tick(hass, freezer, 45 + tick * interval)
+
+    first = int((BASE + dt.timedelta(minutes=45)).timestamp())
+    assert frame_store.scan_slots(coordinator.frames_dir) == [
+        first + tick * interval * 60 for tick in range(3)
+    ]
 
 
 async def test_a_tick_that_runs_late_still_lands_in_its_own_minute(
@@ -319,6 +368,88 @@ async def test_capture_failure_marks_the_coordinator_unsuccessful(
     await fire_tick(hass, freezer, 10)
 
     assert coordinator.last_update_success is False
+
+
+DAILY = {CONF_CAPTURE_INTERVAL: 1440, CONF_CAPTURE_START: "12:10:00"}
+
+
+async def test_a_failed_daily_capture_is_tried_again_into_its_slot(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(BASE)
+    entry = make_entry(**DAILY)
+    assert await setup_entry(hass, entry)
+    coordinator = entry.runtime_data
+    mock_fetch.side_effect = UpdateFailed("camera exploded")
+
+    await fire_tick(hass, freezer, 10)
+    await fire_tick(hass, freezer, 15, late=1)
+    assert mock_fetch.call_count == 2
+    assert coordinator.last_update_success is False
+
+    mock_fetch.side_effect = None
+    await fire_tick(hass, freezer, 25, late=2)
+    slot = int((BASE + dt.timedelta(minutes=10)).timestamp())
+    assert frame_store.scan_slots(coordinator.frames_dir) == [slot]
+    assert coordinator.last_update_success is True
+
+    # Done: nothing more until the next day.
+    await fire_tick(hass, freezer, 300)
+    assert mock_fetch.call_count == 3
+
+
+async def test_retries_end_and_start_over_with_the_next_capture(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(BASE)
+    entry = make_entry(**DAILY)
+    assert await setup_entry(hass, entry)
+    mock_fetch.side_effect = UpdateFailed("camera exploded")
+
+    for day in (0, 1):
+        mock_fetch.reset_mock()
+        for minute in (10, 16, 27, 48, 79, 200, 400):
+            await fire_tick(hass, freezer, day * 1440 + minute)
+        assert mock_fetch.call_count == 1 + len(CAPTURE_RETRY_DELAYS)
+
+
+async def test_no_retry_while_paused_or_at_short_intervals(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(BASE)
+    daily = make_entry(**DAILY)
+    assert await setup_entry(hass, daily)
+    mock_fetch.side_effect = UpdateFailed("camera exploded")
+    await fire_tick(hass, freezer, 10)
+    daily.runtime_data.async_set_paused(True)
+    await fire_tick(hass, freezer, 16)
+    assert mock_fetch.call_count == 1
+
+    assert await hass.config_entries.async_unload(daily.entry_id)
+    hourly = make_entry(
+        entry_id=EARLY_ENTRY_ID, unique_id="hourly", **{CONF_CAPTURE_INTERVAL: 60}
+    )
+    assert await setup_entry(hass, hourly)
+    mock_fetch.reset_mock()
+    await fire_tick(hass, freezer, 60)
+    await fire_tick(hass, freezer, 80)
+    assert mock_fetch.call_count == 1
+
+
+async def test_the_newest_frame_is_there_after_a_restart(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(BASE)
+    entry = make_entry(**DAILY)
+    assert await setup_entry(hass, entry)
+    await fire_tick(hass, freezer, 10)
+    stored = entry.runtime_data.live_frame
+    assert stored
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.runtime_data.live_frame == stored
 
 
 async def test_undecodable_payload_is_a_translated_failure(
@@ -446,6 +577,30 @@ async def test_capture_now_refuses_to_overwrite_history(
     assert (
         frame_store.frame_path(coordinator.frames_dir, slot).read_bytes() == b"original"
     )
+
+
+async def test_capture_now_on_a_daily_interval_leaves_the_next_slot_alone(
+    hass: HomeAssistant, mock_fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """At 01:00 the nearest noon is 11 hours ahead, and its capture still to come."""
+    freezer.move_to(BASE + dt.timedelta(hours=13))
+    entry = make_entry(**{CONF_CAPTURE_INTERVAL: 1440, CONF_CAPTURE_START: "12:00:00"})
+    assert await setup_entry(hass, entry)
+    coordinator = entry.runtime_data
+    noon = int(BASE.timestamp())
+
+    # The last noon was missed, so its slot is free.
+    assert await coordinator.async_capture_now() == noon
+    manual = frame_store.frame_path(coordinator.frames_dir, noon).read_bytes()
+
+    # Now it is taken, and a second call says so instead of using the next one.
+    with pytest.raises(FileExistsError):
+        await coordinator.async_capture_now()
+
+    mock_fetch.return_value = fresh_result(make_jpeg(seed=9))
+    await fire_tick(hass, freezer, 1440)
+    assert frame_store.scan_slots(coordinator.frames_dir) == [noon, noon + 86400]
+    assert frame_store.frame_path(coordinator.frames_dir, noon).read_bytes() == manual
 
 
 async def test_capture_now_can_overwrite_when_explicitly_allowed(
@@ -714,7 +869,7 @@ async def test_a_storage_folder_inside_www_raises_a_repair(
     hass: HomeAssistant, mock_fetch: AsyncMock, tmp_path: Path
 ) -> None:
     """An entry saved before the forms refused www is flagged at setup."""
-    # PHACC's config dir is shared by every test; setup writes frames here.
+    # The test package's config dir is shared by every test; setup writes frames here.
     hass.config.config_dir = str(tmp_path)
     public = hass.config.path("www", "webcam")
     entry = make_entry(**{CONF_FRAMES_PATH: public})

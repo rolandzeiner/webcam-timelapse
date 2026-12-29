@@ -33,10 +33,8 @@ async def test_setup_registers_device_and_platforms(
     assert await setup_entry(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
 
-    device = dr.async_get(hass).async_get_device_by_identifier(
-        (DOMAIN, entry.entry_id), entry.entry_id
-    )
-    assert device is not None
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert device.identifiers == {(DOMAIN, entry.entry_id)}
     assert device.name == "Test Cam"
     assert device.sw_version == INTEGRATION_VERSION
     # Derived from the image URL's origin, so the device links back to the

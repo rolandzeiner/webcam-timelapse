@@ -1,28 +1,70 @@
 # <sub><sub><img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/custom_components/webcam_timelapse/brand/icon.png" width="40" height="40" alt=""></sub></sub> Webcam Timelapse
 
 [![Marketplace](https://img.shields.io/badge/Marketplace-Catalog-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
-[![HA min version](https://img.shields.io/badge/Home%20Assistant-%3E%3D2025.5-blue.svg)](https://www.home-assistant.io/)
+[![HA min version](https://img.shields.io/badge/Home%20Assistant-%3E%3D2025.11-blue.svg)](https://www.home-assistant.io/)
 [![Version](https://img.shields.io/github/v/release/rolandzeiner/webcam-timelapse?include_prereleases&label=version&color=blue)](https://github.com/rolandzeiner/webcam-timelapse/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![vibe-coded](https://img.shields.io/badge/vibe-coded-ff69b4?logo=musicbrainz&logoColor=white)](https://en.wikipedia.org/wiki/Vibe_coding)
 
-Keep a webcam's history and scroll back through it. Home Assistant fetches one image URL on a schedule, stores every frame, and gives you a card that plays them back as a timelapse. Sensor readings beside the picture show the value **from the moment you scrolled to**.
+Keep a webcam's history and scroll back through it. Home Assistant saves a picture from an image URL or one of your cameras on a schedule, stores every frame, and gives you a card that plays them back as a timelapse. Sensor readings beside the picture show the value **from the moment you scrolled to**.
+
+## Screenshots
+
+### Cards
+
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/card.webp" width="264" alt="Card on a snowy mountain lake at sunset, with temperature, snow and wind from that moment over the picture and a timeline of the day below" />
+      <br/><em>One day, with sensor readings</em>
+    </td>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/card-2.webp" width="264" alt="The same view in October and in December on one picture, with a divider between the two halves" />
+      <br/><em>Two dates compared</em>
+    </td>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/card-3.webp" width="264" alt="Card with the playback buttons over the picture and a timeline from October to December below" />
+      <br/><em>The whole archive on one bar</em>
+    </td>
+  </tr>
+</table>
+
+### Setup
+
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/card-config.webp" height="320" alt="Card editor with camera, title and sections for readings, graphs, timeline and playback, next to a preview of the card" />
+      <br/><em>Card editor</em>
+    </td>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/config-flow.webp" height="320" alt="Setup dialog with name, image URL, camera, capture interval, how long to keep frames and maximum archive size" />
+      <br/><em>Setup</em>
+    </td>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/card-4.webp" height="320" alt="Export panel below the card with range, frames per second, format, date and readings on the video, and the expected file size" />
+      <br/><em>Video export</em>
+    </td>
+  </tr>
+</table>
+
+*The webcam images in these screenshots are AI-generated.*
 
 ## Features
 
-- Captures any still-image URL every 1 to 60 minutes and keeps the frames for up to a year, or up to a size you set.
-- Plays the archive back on a card at up to 64×, a day at a time, on repeat or full screen with zoom.
+- Captures an image URL or a Home Assistant camera, from every minute to once a day, and keeps up to a year of frames.
+- Plays the archive back on a card at up to 64×, on repeat or full screen with zoom, and evens out cloud flicker.
+- Shows one picture per day, always from the same time, or two dates on one picture with a divider to drag.
 - Shows sensor readings and sparklines over the picture, each with the value in effect at that frame.
 - Switches lights on for each capture, or captures only between two clock times, for a scene that is dark at night.
-- Evens out cloud flicker during playback without touching the stored frames.
 - Exports any stretch as an MP4, with readings and timestamp drawn on, in landscape, portrait or square.
 - Works as a regular camera entity too, so `camera.snapshot`, picture cards and the mobile app work.
 - Flags a frozen camera that keeps sending the same picture, with a sensor and a repair.
 
 ## Requirements
 
-- Home Assistant **2025.5.0** or newer.
-- Any address that returns a single still image over `http` or `https`. Nothing assumes a particular camera or kind of sensor.
+- Home Assistant **2025.11.0** or newer.
+- A camera that is already in Home Assistant, or any address that returns a single still image over `http` or `https`. Nothing assumes a particular camera or kind of sensor.
 - For the card, a browser from 2023 or newer: Chrome or Edge 110, Safari 16, or Firefox 115. On an older wall tablet, update its browser or WebView first.
 - For video export, `ffmpeg`, which Home Assistant OS and the Container image include.
 
@@ -51,19 +93,20 @@ On Home Assistant older than 2026.11, use HACS instead: search for **Webcam Time
 
 1. Go to **Settings → Devices & services → Add integration**.
 2. Search for **Webcam Timelapse**.
-3. Enter a name and the image URL. Home Assistant checks the URL before saving, so a wrong one shows up right away.
+3. Enter a name, then either the image URL or, under **Camera in Home Assistant**, one of your cameras. Home Assistant fetches a picture before saving, so a wrong choice shows up right away.
 4. Choose how often to capture and how long to keep frames.
 5. Optional: open **Advanced** to change image size, quality or credentials, **Active hours** to capture only part of the day, or **Lights for capture** to light the scene.
 
 Add as many cameras as you like. Each one is its own entry with its own archive.
 
-**Use the direct link to the image**, not the page it sits on. It usually ends in `.jpg` or `.png`. If you aren't sure, right-click the picture in your browser and copy the image address.
+**For an image URL, use the direct link to the image**, not the page it sits on. It usually ends in `.jpg` or `.png`. If you aren't sure, right-click the picture in your browser and copy the image address.
 
 | Field | Default | What it does |
 |---|---|---|
 | Name | Webcam | Names the device and its entities |
-| Image URL | — | The picture to fetch. `http` and `https` only |
-| Capture every | 10 min | 1, 2, 3, 5, 10, 15, 20, 30 or 60 minutes |
+| Image URL | — | The picture to fetch. `http` and `https` only. Leave it empty if you pick a camera |
+| Camera in Home Assistant | — | Take the pictures from this camera instead. Any camera another integration provides works, including one that only streams video. Renaming it later is fine |
+| Capture every | 10 min | 1, 2, 3, 5, 10, 15, 20 or 30 minutes, or 1, 2, 4, 6, 12 or 24 hours |
 | Keep frames for | 14 days | Older frames are deleted automatically. 0 to 365 days; `0` keeps them until *Maximum archive size* or the disk space rule removes the oldest |
 | Maximum archive size | 0 (no limit) | Once the archive is larger, its oldest frames are deleted, even before they are as old as *Keep frames for* |
 | Resize to | 1024 px | Frames are scaled down to this width. Narrower images are left alone |
@@ -74,6 +117,7 @@ Add as many cameras as you like. Each one is its own entry with its own archive.
 | Username / Password | — | For a camera behind HTTP basic authentication |
 | Only capture during active hours | off | Capture only between the two times below, or from sunrise to sunset |
 | Sunrise to sunset | off | Follow the sun at your home's location instead of the two times |
+| Capture start time (UTC) | 12:00 | Only for intervals longer than one hour: the time in UTC they repeat from. At 24 hours, the time of the daily capture |
 | From / To | 06:00 / 22:00 | The active hours. They may cross midnight. Ignored with *Sunrise to sunset* on |
 | Lights to switch on | — | Lights and switches to turn on for each capture |
 | Wait before capturing | 3 s | How long the lights are on before the frame is fetched. 0 to 30 s |
@@ -82,11 +126,13 @@ Add as many cameras as you like. Each one is its own entry with its own archive.
 
 ## Options
 
-Select **Configure** on the camera's entry to change any field from the *Setup* table except the connection: **Image URL**, **Verify SSL certificate** and **Username / Password**. To change those, select **Reconfigure** instead; a camera that starts rejecting its credentials also asks for new ones on its own. Neither loses captured frames.
+Select **Configure** on the camera's entry to change any field from the *Setup* table except the connection: **Image URL**, **Camera in Home Assistant**, **Verify SSL certificate** and **Username / Password**. To change those, select **Reconfigure** instead; a camera that starts rejecting its credentials also asks for new ones on its own. Neither loses captured frames.
+
+Reconfigure can also switch an entry from an image URL to a camera in Home Assistant, or back, and it keeps its archive. To record a different camera, add a new entry.
 
 **Lowering Keep frames for deletes older frames at the next capture.** They can't be recovered.
 
-**A longer capture interval hides older frames.** Frames taken every minute have no place on a five-minute timeline. They stay on disk and expire normally, and switching back shows them again.
+**A longer capture interval or another start time hides older frames.** Frames taken every minute have no place on a five-minute timeline, nor do frames taken at noon on one that captures at six. They stay on disk and expire normally, and switching back shows them again.
 
 ### Active hours
 
@@ -94,7 +140,7 @@ A camera that shows nothing at night, such as a ski slope or a shop front, fills
 
 Turn on **Sunrise to sunset** as well, and the camera captures while the sun is up at your home's location instead. The window then moves with the seasons by itself, and the two times are ignored. Home Assistant's form can't grey them out, so they stay visible.
 
-- **The times are your home's clock time**, so they follow daylight saving time. A window across midnight, such as 22:00 to 06:00, works.
+- **From and To are your home's clock time**, so they follow daylight saving time. *Capture start time* is in UTC and doesn't. A window across midnight, such as 22:00 to 06:00, works.
 - **It isn't a pause.** The camera stays online and its live view keeps updating; only the scheduled captures outside the window are skipped. `capture_now` still captures at any time.
 - **The skipped hours show as gaps** on the card's timeline, like any other stretch without frames.
 
@@ -171,7 +217,7 @@ Each camera creates one device with these entities:
 
 Each takes an `entry_id`, which the UI offers as a picker.
 
-**`capture_now` won't overwrite an existing frame.** A frame you already have can't be fetched from the camera again, so the action refuses instead of destroying history.
+**`capture_now` won't overwrite an existing frame.** A frame you already have can't be fetched from the camera again, so the action refuses instead of destroying history. A frame is filed under the nearest capture time. At intervals longer than one hour it goes under the last capture time that has passed, so the action only saves a frame there if that capture was missed.
 
 **Pausing keeps the schedule**, so resuming lands on the same capture times as before.
 
@@ -183,7 +229,7 @@ actions:
       entry_id: 01ABCDEF...
 ```
 
-**`export_video` finishes when the video is written**, which can take minutes, and returns where it is, so the next step of an automation can send it somewhere. `start` and `end` are optional and default to the whole archive. `overlay` takes the readings in the same form as the card's configuration. `readings_size`, `timestamp_size`, `readings_position`, `readings_position_left`, `aspect` (`native`, `landscape` for 16:9, `portrait` for 9:16 or `square`), `crop_position` (0 to 100, 50 is the middle) and `every` (use every nth frame) work as in the card's export panel.
+**`export_video` finishes when the video is written**, which can take minutes, and returns where it is, so the next step of an automation can send it somewhere. `start` and `end` are optional and default to the whole archive. `overlay` takes the readings in the same form as the card's configuration. `readings_size`, `timestamp_size`, `readings_position`, `readings_position_left`, `aspect` (`native`, `landscape` for 16:9, `portrait` for 9:16 or `square`), `crop_position` (0 to 100, 50 is the middle) and `every` (use every nth frame) work as in the card's export panel. `daily_time` (`"12:00"`) uses one picture per day, the one nearest that time. `timestamp_timezone: true` adds the timezone to the date and time.
 
 ## Cards
 
@@ -203,26 +249,34 @@ Every option is also in the visual editor.
 | `title_size` | `small` | `small`, `medium` or `large` |
 | `show_name` | `true` | Show the camera's name above the picture when no `title` is set |
 | `autoplay` | `false` | Start playing when the card loads |
-| `day_timeline` | `true` | Scrub one day at a time, with a date picker and day arrows. `false` gives one scrubber across the whole archive |
+| `day_timeline` | `true` | Scrub one day at a time, with a date picker and day arrows. `false` gives one scrubber across the whole archive, and so does a capture every 12 or 24 hours |
+| `one_per_day` | `false` | Start with one picture per day instead of every frame. The calendar button on the card switches between the two |
+| `daily_time` | `"12:00"` | The time of day for one picture per day |
 | `loop` | `true` | At the end of the day (or the archive) start again from its first frame. The repeat button next to the speed changes it, and this browser remembers your choice per camera |
 | `tap_fullscreen` | `true` | A tap on the picture shows it full screen. `false` opens the camera's dialog instead |
 | `speed` | `32` | Playback speed: 1, 2, 4, 8, 16, 32 or 64 |
 | `show_dayticks` | `true` | Show day markers on the scrubber |
 | `show_graph` | `true` | Show sparklines for rows with `graph: true` |
 | `show_sun` | `false` | Shade night behind the charts and the scrubber |
+| `show_timezone` | `false` | Add the timezone to the date and time, on the picture and in exported videos. The card always shows Home Assistant's timezone, not the browser's |
 | `graph_hours` | `24` | Window of each sparkline in hours, centred on the playhead |
 | `deflicker` | `50` | Smooth cloud flicker, 0 to 100. `0` turns it off |
+| `show_compare` | `true` | Show the **Compare two dates** button |
 | `show_export` | `true` | Show the **Export video** button in the player bar |
 | `entities` | — | Readings for the bottom-right block |
 | `overlay_title` | — | Heading above `entities` |
 | `entities_left` | — | Readings for a second, bottom-left block |
 | `overlay_title_left` | — | Heading above `entities_left` |
 
-**Controls sit under the picture.** The first row picks the day: ‹ and › page to the previous or next day at the same clock time, the date opens a calendar, and next to it are the speed, **Live** (back to the newest frame, filled while you are on it) and the export button. The second row plays, steps one frame and scrubs through that day, with the clock time on the right. Play runs the day in a loop. Tap the picture to see it full screen.
+**Controls sit under the picture.** The first row picks the day: ‹ and › page to the previous or next day at the same clock time, the date opens a calendar, and next to it are the speed, repeat, one picture per day, **Compare two dates**, **Live** (back to the newest frame, filled while you are on it) and the export button. The second row plays, steps one frame and scrubs through that day, with the clock time on the right. Play runs the day in a loop. Tap the picture to see it full screen.
 
 **Full screen** shows the frame as large as the screen allows, with the same play, step and scrub row under it. Pinch, scroll or double-tap to zoom in, drag to look around, and double-tap again to zoom back out. On a keyboard, + and − zoom, 0 resets, Space plays and pauses, and the arrow keys step. The × in the corner or Escape closes it, and so does a tap on the picture while it isn't zoomed.
 
-**With `day_timeline: false`** the controls sit over the picture instead — play, step one frame, cycle the speed, jump back to now — and the bar below scrubs the whole archive. Arrow keys, Home, End and Page Up/Down work too. The scrubber is a real slider, so your keyboard and screen reader treat it as one.
+**One picture per day** is the calendar button. The bar then covers the whole archive and playback, the steps and the scrubber stop at one picture per day, the one nearest the time you set next to the date. The light is then about the same in every picture, so what changes is the scene. Playback starts at 4× at most, because a fortnight is only fourteen pictures. A day without a picture within two hours of that time is skipped. **Live** goes back to every frame.
+
+**Compare two dates** puts two pictures on one, with a divider to drag between them: before on the left, after on the right. It starts with the oldest day at the same time of day. The date in each corner is a button: the filled one is the side the timeline moves, so pick a side, then scrub, step or choose a date. While you compare, a tap moves the divider and the readings are hidden.
+
+**With `day_timeline: false`** the same buttons sit over the picture, and the bar below scrubs the whole archive. Arrow keys, Home, End and Page Up/Down work too. The scrubber is a real slider, so your keyboard and screen reader treat it as one.
 
 **Above 16× the card skips frames.** A browser decodes about thirty images a second, so faster speeds cover more ground per frame instead of painting every one. The motion stays smooth and the steps get bigger.
 
@@ -237,7 +291,7 @@ Every option is also in the visual editor.
 Add the sensors you want shown over the picture:
 
 ```yaml
-overlay_title: Kleine Erlauf
+overlay_title: Mountain lake
 entities:
   - entity: sensor.wasserstand
     name: Level
@@ -289,7 +343,7 @@ Without them a millimetre of groundwater and half a metre of river draw the same
 **A second block goes on the left.** Put readings in `entities_left`, with `overlay_title_left` as its heading. It takes the same row options as `entities`. Adding it never moves `entities`, which keeps the bottom-right corner. A card with only `entities_left` shows one block on the left. On a narrow card both blocks stack at the top of the picture, below the date and time, right-hand block first, and keep their sparklines.
 
 ```yaml
-overlay_title: Kleine Erlauf      # bottom right
+overlay_title: Mountain lake      # bottom right
 entities:
   - entity: sensor.wasserstand
 
@@ -327,7 +381,7 @@ Passing cloud makes one frame brighter than the next, and at playback speed that
 
 Each frame's brightness is measured once when it's captured. The card then scales each frame toward a rolling average of the frames around it. Slow changes survive, so dusk still looks like dusk. Only jumps faster than the window are pulled back.
 
-Stored frames are never changed. The correction happens at playback, so `deflicker: 0` shows the originals exactly. Turn it up if playback still strobes, down if evening transitions look flattened.
+Stored frames are never changed. The correction happens at playback, so `deflicker: 0` shows the originals exactly. Turn it up if playback still strobes, down if evening transitions look flattened. At intervals of 2 to 12 hours it does nothing, because there the brightness follows the time of day.
 
 ### Exporting a video
 
@@ -342,11 +396,13 @@ The chosen stretch is tinted on the bar, with a grip at each end. Drag one and t
 
 **Frames used thins a long range.** **1 in 5** keeps every fifth frame, so the timelapse runs five times as fast and the video is a fifth as long.
 
+**With one picture per day on, the video uses the same pictures**, and **Frames per second** offers slower rates to match.
+
 **Format crops the video for a phone or a feed.** **As camera** keeps the frames' own shape; **Landscape** (16:9), **Portrait** (9:16) and **Square** (1:1) cut the picture to fit. Only the camera picture is cropped; the date and readings are laid out again inside the new shape. While the panel is open, the card dims what the crop leaves out. Drag the bright frame, or use **Crop position**, to choose the part to keep. Each format keeps its own overlay sizes, and the narrow ones start larger so the readings stay legible on a phone.
 
 **A crop has only the pixels the frames have.** Portrait from frames stored at 1024 × 576 is 324 × 576, which looks soft on a phone, and the card tells you when a crop is that small. For sharper portrait videos, choose a larger **Resize to**. It applies to frames captured from then on.
 
-**Sensor readings** draws the card's overlay blocks on every frame, each showing the value from the moment that frame was captured. **Date and time** stamps each frame in the top-left corner. Both can be switched off.
+**Sensor readings** draws the card's overlay blocks on every frame, each showing the value from the moment that frame was captured. **Date and time** stamps each frame in the top-left corner, with the timezone if the card shows it (`show_timezone`). Both can be switched off.
 
 - **Each has a size**, as a share of the video's width: 30 % for the readings and 15 % for the date and time by default. A long sensor name is shortened instead of shrinking every reading, and text never gets too small to survive video compression.
 - **The readings can sit left, right, top or bottom.** Left and right are the bottom corners, as on the card. Top and bottom centre the block on that edge. Two blocks in the same place are stacked, and a block at the top keeps clear of the date and time.
@@ -373,9 +429,13 @@ Three things differ from the card on purpose:
 
 Captures run on the **wall clock**, not on a timer from when Home Assistant started. At a ten-minute interval, frames land at :00, :10, :20 and so on. That fixed grid lets the card address frames by position and jump straight to any moment.
 
+For a year-long timelapse, set **Capture every** to **Every 24 hours** and choose a **Capture start time (UTC)** under **Active hours**. Set **Keep frames for** to 365 days, or to 0 for no age limit. Intervals longer than one hour repeat from the chosen UTC time, so the local time of a capture can shift when daylight saving time changes. If you use active hours, leave room for that hour. The form refuses active hours that no capture ever falls into, but not a window that is missed for half the year.
+
 The picture is fetched 5 to 29 seconds past the minute, so a camera that publishes on the minute has finished writing. Each camera gets its own second in that range and keeps it. The second differs between installations, so people watching the same public webcam don't all fetch it at once.
 
 Every capture is compared with the previous one. If the camera returns an unchanged picture, either a `304` response or byte-identical data, nothing is stored and that slot becomes a gap. After three in a row, **Camera online** turns off and a repair issue appears.
+
+At intervals longer than one hour, a capture that fails is tried again 5, 15, 35 and 65 minutes after its time and stored under that time. At shorter intervals the next capture comes soon enough.
 
 Pruning runs on the same tick. In normal use that's one file deleted per capture.
 
@@ -417,13 +477,13 @@ actions:
 ## Known limitations
 
 - **No backfill.** History starts when you add the camera. Most webcams publish only a current-image URL, so there's nothing earlier to fetch.
-- **No video stream.** This fetches still images: no RTSP, HLS or MJPEG source.
+- **No video stream as an address.** An image URL has to return a still image, not RTSP, HLS or MJPEG. Add such a camera to Home Assistant first, with the Generic Camera integration for example, then pick it under **Camera in Home Assistant**.
 - **One image per camera.** Multi-view cameras need one entry per view.
 
 ## Troubleshooting
 
 **The card says no frames are archived.**
-The first frame arrives at the next capture time, not immediately. At a ten-minute interval that can take up to ten minutes.
+The first frame arrives at the next capture time, not immediately. At a ten-minute interval that can take up to ten minutes, at 24 hours up to a day. The `capture_now` action saves one right away.
 
 **The card shows nothing after an update.**
 Hard-refresh your browser (⌘⇧R or Ctrl⇧R). If a banner offers a reload button, use it: it clears the cached copy first.
@@ -435,10 +495,10 @@ You have the address of the page around the picture. Right-click the picture its
 Either Home Assistant wasn't running, or the camera returned the same picture several times. The history of `binary_sensor.<name>_camera_online` tells you which.
 
 **Frames stopped appearing.**
-Check that the camera entity still shows a picture, then look for a repair issue under **Settings → System → Repairs**.
+Check that the camera entity still shows a picture, and the camera behind it if you picked one from Home Assistant. Then look for a repair issue under **Settings → System → Repairs**.
 
 **Older frames vanished from the timeline.**
-You changed the capture interval to a longer one. The frames are still on disk, and switching back shows them again.
+You changed the capture interval or the capture start time. Frames taken at times the new schedule doesn't have are hidden, not deleted, and switching back shows them again.
 
 **Playback stutters.**
 Lower the speed, or reduce **Resize to**. Each frame has to be decoded, and a low-powered tablet has a limit.

@@ -66,7 +66,6 @@ class WebcamTimelapseCamera(WebcamTimelapseEntity, Camera):
         config = {**entry.data, **entry.options}
         self._live_refresh: int = config.get(CONF_LIVE_REFRESH, DEFAULT_LIVE_REFRESH)
         self._attr_frame_interval = float(self._live_refresh or 1)
-        self._live_frame: bytes | None = None
         self._live_fetched_at: float = 0.0
 
     @property

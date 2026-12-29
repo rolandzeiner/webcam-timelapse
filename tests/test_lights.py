@@ -82,6 +82,13 @@ def during_fetch(mock_fetch: AsyncMock, action: Callable[[], None]) -> None:
 
     async def _fetch(*_args: Any, **_kwargs: Any) -> Any:
         action()
+        # A real fetch waits on the network, which is when a state change
+        # reaches its listeners; older Home Assistant needs that moment.
+        # Not asyncio.sleep: a test here counts the calls to it.
+        loop = asyncio.get_running_loop()
+        turn = loop.create_future()
+        loop.call_soon(turn.set_result, None)
+        await turn
         return fresh_result()
 
     mock_fetch.side_effect = _fetch

@@ -18,12 +18,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from PIL import Image
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.webcam_timelapse import export, frame_store
 from custom_components.webcam_timelapse.const import (
@@ -347,6 +348,88 @@ async def test_every_uses_only_every_nth_frame(exporter: VideoExporter) -> None:
     assert fed_bytes(result) == 2 * FRAME_BYTES
 
 
+# --- one picture per day --------------------------------------------------
+
+VIENNA = ZoneInfo("Europe/Vienna")
+NOON = dt.time(12, 0)
+
+
+def vienna(text: str) -> int:
+    """The epoch second of a Vienna wall-clock time."""
+    return int(dt.datetime.fromisoformat(text).replace(tzinfo=VIENNA).timestamp())
+
+
+@pytest.fixture
+def in_vienna() -> Generator[None]:
+    before = dt_util.get_default_time_zone()
+    dt_util.set_default_time_zone(VIENNA)
+    yield
+    dt_util.set_default_time_zone(before)
+
+
+@pytest.mark.parametrize(
+    ("taken", "wanted", "chosen"),
+    [
+        pytest.param(
+            ["2026-11-28T11:50", "2026-11-28T12:10", "2026-11-29T12:00"],
+            NOON,
+            # Equally far on the first day: the earlier one, as on the card.
+            ["2026-11-28T11:50", "2026-11-29T12:00"],
+            id="nearest",
+        ),
+        pytest.param(
+            ["2026-11-28T09:59", "2026-11-29T10:00", "2026-11-30T14:01"],
+            NOON,
+            ["2026-11-29T10:00"],
+            id="a day without a picture near it is left out",
+        ),
+        pytest.param(
+            ["2026-11-28T23:50", "2026-11-29T00:20"],
+            dt.time(0, 0),
+            ["2026-11-29T00:20"],
+            id="midnight belongs to the day it starts",
+        ),
+        pytest.param(
+            # Clocks go back on 25 October and forward on 28 March.
+            ["2026-10-24T12:00", "2026-10-25T12:00", "2027-03-28T12:00"],
+            NOON,
+            ["2026-10-24T12:00", "2026-10-25T12:00", "2027-03-28T12:00"],
+            id="the clock time holds across a clock change",
+        ),
+        pytest.param([], NOON, [], id="an empty archive"),
+    ],
+)
+def test_daily_slots(
+    in_vienna: None, taken: list[str], wanted: dt.time, chosen: list[str]
+) -> None:
+    result = export.daily_slots([vienna(text) for text in taken], 600, wanted)
+
+    assert result == [vienna(text) for text in chosen]
+
+
+def test_daily_slots_keeps_a_daily_capture_at_another_hour(in_vienna: None) -> None:
+    """At one capture a day every picture is that day's picture."""
+    taken = [vienna("2026-11-28T18:00"), vienna("2026-11-29T18:00")]
+
+    assert export.daily_slots(taken, 86_400, NOON) == taken
+
+
+async def test_a_daily_export_picks_before_it_cuts_the_range(
+    exporter: VideoExporter,
+) -> None:
+    """A range that starts after the day's picture has none for that day."""
+    at = dt_util.as_local(dt_util.utc_from_timestamp(T0 + 2 * STEP)).time()
+
+    result = await exporter.async_export(ExportOptions(daily_time=at))
+    assert (result["frames"], result["start"]) == (1, T0 + 2 * STEP)
+
+    with pytest.raises(ExportError) as err:
+        await exporter.async_export(
+            ExportOptions(daily_time=at, start=T0 + 3 * STEP, end=None)
+        )
+    assert err.value.translation_key == "export_no_frames"
+
+
 async def test_frames_of_another_size_are_resized_to_match(
     hass: HomeAssistant, exporter: VideoExporter
 ) -> None:
@@ -644,6 +727,37 @@ async def test_cancel_stops_the_export_and_removes_the_partial_file(
     assert states[-1] == "cancelled"
     assert exporter.running is False
     assert list((media_dir / "webcam_timelapse" / "test_cam").iterdir()) == []
+
+
+async def test_cancel_reaches_an_export_that_has_not_paused_yet(
+    hass: HomeAssistant, exporter: VideoExporter
+) -> None:
+    """An executor job that is done at once lets the export run on unpaused.
+
+    The task starts eagerly, so all of that happens before async_start() has
+    its task back. A worker thread quick enough does this now and then on a
+    busy machine; here every job is done at once.
+    """
+
+    def _done_at_once(target: Any, *args: Any) -> asyncio.Future[Any]:
+        job = hass.loop.create_future()
+        job.set_result(target(*args))
+        return job
+
+    def _listener(status: dict[str, Any]) -> None:
+        if status["state"] == "running" and status["total"]:
+            assert exporter.async_cancel() is True
+
+    exporter.async_subscribe(_listener)
+
+    with (
+        patch.object(hass, "async_add_executor_job", _done_at_once),
+        pytest.raises(ExportError) as err,
+    ):
+        await exporter.async_export(ExportOptions())
+
+    assert err.value.translation_key == "export_cancelled"
+    assert exporter.status.state == "cancelled"
 
 
 async def test_cancel_with_nothing_running_is_a_no_op(exporter: VideoExporter) -> None:
@@ -977,6 +1091,7 @@ async def test_overlay_carries_the_sizes_and_positions_asked_for(
     )
     assert default is not None
     assert (default.readings_width, default.stamp_width) == (0.30, 0.15)
+    assert default.stamp_zone is False
     # Each block where the card has it.
     assert [group.position for group in default.groups] == [None, None]
 
@@ -986,6 +1101,7 @@ async def test_overlay_carries_the_sizes_and_positions_asked_for(
             overlay=overlay,
             readings_size=45,
             timestamp_size=8,
+            timestamp_timezone=True,
             readings_position="top",
             readings_position_left="bottom",
         ),
@@ -994,6 +1110,7 @@ async def test_overlay_carries_the_sizes_and_positions_asked_for(
     )
     assert custom is not None
     assert (custom.readings_width, custom.stamp_width) == (0.45, 0.08)
+    assert custom.stamp_zone is True
     positions = {group.side: group.position for group in custom.groups}
     assert positions == {"right": "top", "left": "bottom"}
 

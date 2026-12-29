@@ -2,9 +2,13 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   archiveDays,
+  clockSeconds,
+  clockText,
+  dailyPresence,
   dayAt,
   dayForDate,
   dayWithFrames,
+  nearestFrame,
   nextInWindow,
   sameTimeOn,
   windowEnds,
@@ -165,6 +169,93 @@ describe("windowEnds", () => {
 
   it("is null for a window without frames", () => {
     expect(windowEnds(Uint8Array.from([1, 0, 0, 1]), 1, 2)).toBeNull();
+  });
+});
+
+describe("clock times", () => {
+  it("reads both forms, and an unquoted YAML time", () => {
+    expect(clockSeconds("12:30")).toBe(45_000);
+    expect(clockSeconds("06:05:00")).toBe(21_900);
+    // PyYAML turns an unquoted 12:30 into 750 and 12:30:00 into 45000.
+    expect(clockSeconds(750)).toBe(45_000);
+    expect(clockSeconds(45_000)).toBe(45_000);
+  });
+
+  it("refuses anything else", () => {
+    for (const value of ["", "24:00", "12:60", "noon", undefined, null, Number.NaN, -5]) {
+      expect(clockSeconds(value), String(value)).toBeNull();
+    }
+  });
+
+  it("writes them for a time input", () => {
+    expect(clockText(21_900)).toBe("06:05");
+    expect(clockText(0)).toBe("00:00");
+  });
+});
+
+describe("dailyPresence", () => {
+  const NOON = 12 * 3600;
+  /** The local date and time of every frame the bitmap keeps. */
+  const kept = (idx: FrameIndex, seconds: number): string[] => {
+    const present = presenceBitmap(idx);
+    const days = archiveDays(idx, present, VIENNA);
+    return [...dailyPresence(idx, present, days, seconds, VIENNA)].flatMap((on, position) =>
+      on ? [`${days[dayAt(days, position)]!.date} ${clock(idx, position)}`] : [],
+    );
+  };
+
+  it("keeps the frame nearest the time, the earlier of two", () => {
+    // From 2026-11-28 00:05, so the frames are at :05, :15 and so on.
+    const idx = index("2026-11-27T23:05:00Z", 2 * 144);
+    expect(kept(idx, NOON)).toEqual(["2026-11-28 11:55", "2026-11-29 11:55"]);
+    expect(kept(idx, NOON + 120)).toEqual(["2026-11-28 12:05", "2026-11-29 12:05"]);
+  });
+
+  it("leaves out a day whose nearest frame is more than two hours off", () => {
+    // Day one ends at 09:50, day two at 10:00.
+    const idx = index("2026-11-27T23:00:00Z", 2 * 144, [
+      [60, 84],
+      [144 + 61, 83],
+    ]);
+    expect(kept(idx, NOON)).toEqual(["2026-11-29 10:00"]);
+  });
+
+  it("holds the clock time on the days the clocks change", () => {
+    // 2026-10-24 to 26, with the 25-hour day between.
+    const autumn = index("2026-10-23T22:00:00Z", 3 * 144 + 6);
+    expect(kept(autumn, NOON).map((text) => text.slice(-5))).toEqual(["12:00", "12:00", "12:00"]);
+    // 2027-03-27 to 29, with the 23-hour day between; late in the evening
+    // a guess that is an hour off would land on the next day.
+    const spring = index("2027-03-26T23:00:00Z", 3 * 144 - 6);
+    expect(kept(spring, 23.5 * 3600)).toEqual([
+      "2027-03-27 23:30",
+      "2027-03-28 23:30",
+      "2027-03-29 23:30",
+    ]);
+  });
+
+  it("keeps every picture of a daily capture, whatever its hour", () => {
+    const idx = { ...index("2026-11-28T17:00:00Z", 3), step: 86_400 };
+    expect(kept(idx, NOON)).toHaveLength(3);
+  });
+
+  it("is empty for an empty archive", () => {
+    expect(dailyPresence(EMPTY_INDEX, new Uint8Array(0), [], NOON, VIENNA)).toHaveLength(0);
+  });
+});
+
+describe("nearestFrame", () => {
+  const present = Uint8Array.from([0, 1, 0, 0, 0, 0, 0, 1, 0, 0]);
+  const day = (from: number, to: number) => ({ date: "", from, to, frames: 1 });
+
+  it("prefers the same day over a nearer frame on another", () => {
+    expect(nearestFrame(present, 5, undefined)).toBe(7);
+    expect(nearestFrame(present, 5, day(0, 5))).toBe(1);
+    expect(nearestFrame(present, 3, day(2, 6))).toBe(1);
+  });
+
+  it("is null when there is none", () => {
+    expect(nearestFrame(new Uint8Array(4), 2, day(0, 3))).toBeNull();
   });
 });
 

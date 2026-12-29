@@ -4,6 +4,7 @@ import { DEFAULTS, normaliseConfig } from "./config";
 import { GROUP_FIELDS, GROUPS, groupSummary, rowSchema, TOP_FIELDS } from "./editor-fields";
 import de from "./localize/languages/de.json";
 import en from "./localize/languages/en.json";
+import nl from "./localize/languages/nl.json";
 import type { WebcamTimelapseCardConfig } from "./types";
 
 const config = (extra: Partial<WebcamTimelapseCardConfig> = {}): WebcamTimelapseCardConfig => ({
@@ -57,10 +58,11 @@ describe("editor fields", () => {
     expect(window.visible?.(off)).toBe(false);
   });
 
-  it("names every group in both languages", () => {
+  it("names every group in every language", () => {
     for (const { id } of GROUPS) {
       expect(en.editor.groups[id as keyof typeof en.editor.groups], id).toBeTruthy();
       expect(de.editor.groups[id as keyof typeof de.editor.groups], id).toBeTruthy();
+      expect(nl.editor.groups[id as keyof typeof nl.editor.groups], id).toBeTruthy();
     }
     expect(Object.keys(de.editor.summary).toSorted()).toEqual(
       Object.keys(en.editor.summary).toSorted(),
@@ -74,10 +76,10 @@ describe("group summaries", () => {
     expect(
       groupSummary(
         "right",
-        config({ overlay_title: "Kleine Erlauf", entities: [{ entity: "a" }, { entity: "b" }] }),
+        config({ overlay_title: "Mountain lake", entities: [{ entity: "a" }, { entity: "b" }] }),
         t,
       ),
-    ).toBe("Kleine Erlauf · values_many(2)");
+    ).toBe("Mountain lake · values_many(2)");
     expect(groupSummary("left", config({ entities_left: [{ entity: "a" }] }), t)).toBe(
       "values_one",
     );
@@ -89,6 +91,9 @@ describe("group summaries", () => {
     );
     expect(groupSummary("timeline", config({ day_timeline: false }), t)).toBe(
       "whole_archive · day_marks",
+    );
+    expect(groupSummary("timeline", config({ one_per_day: true, daily_time: "08:30" }), t)).toBe(
+      "one_per_day(08:30) · day_marks",
     );
     expect(groupSummary("playback", config({ autoplay: true }), t)).toBe(
       `${DEFAULTS.speed}x · autoplay · loops · export_on`,

@@ -26,7 +26,7 @@ INTEGRATION_VERSION: Final = json.loads(
 
 # Must stay byte-identical to CARD_VERSION in src/const.ts. Aliasing to
 # INTEGRATION_VERSION collapses the drift surface from three places to
-# two; tests/test_card_version.py enforces the remaining pair.
+# two; tests/test_versions.py enforces the remaining pair.
 CARD_VERSION: Final = INTEGRATION_VERSION
 
 # User-Agent sent on every outbound HTTP request. HA convention is
@@ -53,12 +53,24 @@ USER_AGENT: Final = (
 # here — a second spelling of "username" is exactly how an options dict
 # and a config flow drift apart.
 #
-# The four that describe how to reach the camera live in `entry.data`
-# only: reconfigure and reauth write them, the options flow never does.
+# The ones that say where the pictures come from live in `entry.data`
+# only: reconfigure, reauth and a rename of the source camera write them,
+# the options flow never does.
 # Readers merge `{**entry.data, **entry.options}`, so a copy of these in
 # options would silently outrank a later reauth. `async_migrate_entry`
 # strips them from entries written before minor version 2.
-CONNECTION_KEYS: Final = (CONF_URL, CONF_VERIFY_SSL, CONF_USERNAME, CONF_PASSWORD)
+#
+# An entry has either CONF_URL or CONF_SOURCE_CAMERA, never both: an image
+# address, or the entity id of a camera another integration provides.
+CONF_SOURCE_CAMERA: Final = "source_camera"
+CONNECTION_KEYS: Final = (
+    CONF_URL,
+    CONF_SOURCE_CAMERA,
+    CONF_VERIFY_SSL,
+    CONF_USERNAME,
+    CONF_PASSWORD,
+)
+CONF_CAPTURE_START: Final = "capture_start"
 CONF_CAPTURE_INTERVAL: Final = "capture_interval"
 CONF_RETENTION_DAYS: Final = "retention_days"
 # Per camera: an archive size cap next to the keep-days retention; 0 = none.
@@ -128,19 +140,29 @@ DEFAULT_LIGHT_SETTLE: Final = 3
 DEFAULT_LIGHTS_MODE: Final = LIGHTS_MODE_ALWAYS
 DEFAULT_LIGHTS_WINDOW_START: Final = "20:00:00"
 DEFAULT_LIGHTS_WINDOW_END: Final = "06:00:00"
+DEFAULT_CAPTURE_START: Final = "12:00:00"
 DEFAULT_ACTIVE_START: Final = "06:00:00"
 DEFAULT_ACTIVE_END: Final = "22:00:00"
 
 # --- Bounds ---------------------------------------------------------------
 
-# Every allowed interval divides 60 exactly. That is what lets capture run
-# on a wall-clock grid via async_track_time_change(minute=[0,10,20,...]),
-# which in turn makes every frame timestamp a deterministic slot — the
-# invariant the whole on-disk layout and the card's index rest on. A free
-# integer (7, say) would drift across the hour and break it, so the
-# constraint is structural (a select) rather than a validator someone can
-# later relax.
-ALLOWED_CAPTURE_INTERVALS: Final[tuple[int, ...]] = (1, 2, 3, 5, 10, 15, 20, 30, 60)
+# Short intervals divide an hour. Longer intervals divide a UTC day.
+ALLOWED_CAPTURE_INTERVALS: Final[tuple[int, ...]] = (
+    1,
+    2,
+    3,
+    5,
+    10,
+    15,
+    20,
+    30,
+    60,
+    120,
+    240,
+    360,
+    720,
+    1440,
+)
 
 # Capture fires between these seconds past the minute, on a second that is
 # fixed per config entry (coordinator.capture_second_for).
@@ -162,12 +184,19 @@ ALLOWED_CAPTURE_INTERVALS: Final[tuple[int, ...]] = (1, 2, 3, 5, 10, 15, 20, 30,
 CAPTURE_SECOND_MIN: Final = 5
 CAPTURE_SECOND_MAX: Final = 29
 
+# Above one hour, a capture that failed is tried again into its own slot after
+# these pauses, in seconds: 5, 15, 35 and 65 minutes past the slot. Up to an
+# hour the next tick is soon enough. Not for longer, because the frame keeps
+# the slot's time and the light should still be about the same.
+CAPTURE_RETRY_DELAYS: Final[tuple[int, ...]] = (300, 600, 1200, 1800)
+
 ALLOWED_MAX_WIDTHS: Final[tuple[int, ...]] = (0, 640, 800, 1024, 1280, 1600, 1920)
 
 # Widths the frame view can downscale to (``?w=``), smallest first. A card
 # asks for the one that fits the picture on screen, so a phone does not
 # decode a 4K frame for every frame of playback. Few on purpose: every
-# width is another copy of the archive on disk, made on first request.
+# width is another copy of the archive on disk. The smallest is made with the
+# capture, the others on first request.
 FRAME_SIZES: Final[tuple[int, ...]] = (640, 1280, 1920)
 
 # 0 = no age limit: frames stay until the size cap or the low-disk rule
@@ -272,3 +301,10 @@ DEFAULT_EXPORT_CROP_POSITION: Final = 50
 # is exported for is the faster version of it.
 DEFAULT_EXPORT_EVERY: Final = 1
 MAX_EXPORT_EVERY: Final = 60
+
+# One picture per day: how far from the wanted time of day a frame may be (or
+# the capture interval, if that is longer).
+# Further away the light is another one, and the day is left out instead. The
+# card uses the same number (DAILY_TOLERANCE_SECONDS in src/days.ts), so the
+# video holds the pictures the card shows.
+DAILY_TOLERANCE_SECONDS: Final = 2 * 3600

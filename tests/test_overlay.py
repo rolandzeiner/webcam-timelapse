@@ -10,6 +10,7 @@ update for reasons nobody could see.
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -564,6 +565,35 @@ def test_the_stamp_takes_the_share_of_the_width_asked_for(share: float) -> None:
 
     assert renderer._stamp is not None
     assert renderer._stamp.mask.width == pytest.approx(1600 * share, rel=0.05)
+
+
+@pytest.mark.parametrize(
+    ("zone", "slot", "expected"),
+    [
+        ("Europe/Vienna", "2026-12-01 12:00", "2026-12-01 13:00 CET"),
+        ("Europe/Vienna", "2026-07-01 12:00", "2026-07-01 14:00 CEST"),
+        # No letters of its own.
+        ("Asia/Kathmandu", "2026-07-01 12:00", "2026-07-01 17:45 UTC+05:45"),
+    ],
+)
+def test_the_stamp_names_the_timezone_at_the_same_text_size(
+    zone: str, slot: str, expected: str
+) -> None:
+    at = int(datetime.fromisoformat(slot).replace(tzinfo=UTC).timestamp())
+    plain = OverlayRenderer(OverlaySpec(ZoneInfo(zone)), 1600, 1200)._stamp
+    renderer = OverlayRenderer(OverlaySpec(ZoneInfo(zone), stamp_zone=True), 1600, 1200)
+    stamp = renderer._stamp
+    assert plain is not None
+    assert stamp is not None
+
+    with patch.object(overlay.ImageDraw.ImageDraw, "text", autospec=True) as text:
+        renderer.draw(frame(1600, 1200), at)
+
+    assert text.call_args.args[2] == expected
+    assert stamp.font.size == plain.font.size
+    inside = stamp.mask.width - 2 * stamp.pad_x
+    assert stamp.font.getlength(expected) <= inside
+    assert plain.mask.width < stamp.mask.width
 
 
 def test_text_never_shrinks_below_legibility() -> None:

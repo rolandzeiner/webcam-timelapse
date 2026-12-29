@@ -3,10 +3,12 @@
 // (`export`) cannot be one, so it went missing without an error.
 import de from "./languages/de.json";
 import en from "./languages/en.json";
+import nl from "./languages/nl.json";
 
 const languages: Record<string, Record<string, unknown>> = {
   en: en,
   de: de,
+  nl: nl,
 };
 
 function resolveTranslation(path: string, dictionary: Record<string, unknown>): string | undefined {

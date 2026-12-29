@@ -1,9 +1,9 @@
 """Rendering a stretch of the archive to an MP4.
 
 The frames are already on disk as individual WebP files; an export decodes
-them one at a time, optionally draws the card's overlay on each, and pipes
-the raw pixels into ffmpeg. Nothing is ever held in memory beyond the one
-frame in flight — a fortnight at one minute is 20,000 frames, and Home
+them two at a time, optionally draws the card's overlay on each, and pipes
+the raw pixels into ffmpeg. Nothing is ever held in memory beyond the few
+frames in flight — a fortnight at one minute is 20,000 frames, and Home
 Assistant's container is commonly capped at 1 GiB.
 
 ffmpeg is a *soft* dependency. Home Assistant's container ships the binary,
@@ -24,10 +24,12 @@ import logging
 import math
 import shutil
 import time
+from bisect import bisect_left
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from datetime import time as clock_time
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -48,6 +50,7 @@ from homeassistant.util import slugify
 
 from . import frame_store
 from .const import (
+    DAILY_TOLERANCE_SECONDS,
     DEFAULT_EXPORT_ASPECT,
     DEFAULT_EXPORT_CROP_POSITION,
     DEFAULT_EXPORT_DEFLICKER,
@@ -170,6 +173,7 @@ EXPORT_FIELDS: Final[dict[vol.Marker, Any]] = {
         vol.Coerce(int),
         vol.Range(min=MIN_EXPORT_TIMESTAMP_SIZE, max=MAX_EXPORT_TIMESTAMP_SIZE),
     ),
+    vol.Optional("timestamp_timezone", default=False): cv.boolean,
     vol.Optional("overlay"): vol.Any(None, OVERLAY_SCHEMA),
     vol.Optional("readings_size", default=DEFAULT_EXPORT_READINGS_SIZE): vol.All(
         vol.Coerce(int),
@@ -186,6 +190,8 @@ EXPORT_FIELDS: Final[dict[vol.Marker, Any]] = {
     vol.Optional("every", default=DEFAULT_EXPORT_EVERY): vol.All(
         vol.Coerce(int), vol.Range(min=1, max=MAX_EXPORT_EVERY)
     ),
+    # One picture per day, the one nearest this time of day.
+    vol.Optional("daily_time"): vol.Any(None, cv.time),
     vol.Optional("language"): cv.string,
 }
 
@@ -206,6 +212,8 @@ class ExportOptions:
     timestamp: bool = True
     #: Width of the date-and-time stamp, as a percentage of the video's.
     timestamp_size: int = DEFAULT_EXPORT_TIMESTAMP_SIZE
+    #: Name the timezone after the date and time.
+    timestamp_timezone: bool = False
     #: The card's overlay config (see OVERLAY_SCHEMA), or None for none.
     overlay: Mapping[str, Any] | None = None
     #: Width of the widest readings block, as a percentage of the video's.
@@ -220,6 +228,8 @@ class ExportOptions:
     crop_position: int = DEFAULT_EXPORT_CROP_POSITION
     #: Use only every n-th frame of the range; 1 uses all of them.
     every: int = DEFAULT_EXPORT_EVERY
+    #: Use one frame per local day, the one nearest this time. None uses all.
+    daily_time: clock_time | None = None
     language: str | None = None
 
     @property
@@ -241,6 +251,7 @@ class ExportOptions:
             deflicker=data["deflicker"],
             timestamp=data["timestamp"],
             timestamp_size=data["timestamp_size"],
+            timestamp_timezone=data["timestamp_timezone"],
             overlay=data.get("overlay"),
             readings_size=data["readings_size"],
             readings_position=data.get("readings_position"),
@@ -248,6 +259,7 @@ class ExportOptions:
             aspect=data.get("aspect", DEFAULT_EXPORT_ASPECT),
             crop_position=data.get("crop_position", DEFAULT_EXPORT_CROP_POSITION),
             every=data.get("every", DEFAULT_EXPORT_EVERY),
+            daily_time=data.get("daily_time"),
             language=data.get("language"),
         )
 
@@ -335,20 +347,62 @@ def _free_name(directory: Path, stem: str) -> Path:
     return candidate
 
 
+def daily_slots(slots: list[int], step: int, wanted: clock_time) -> list[int]:
+    """One slot per local day: the one nearest ``wanted`` on the clock.
+
+    ``slots`` is ascending. A day whose nearest frame is further away than
+    the tolerance is left out; the tolerance is never smaller than the
+    capture interval, or a daily capture at another hour would leave nothing.
+    """
+    if not slots:
+        return []
+    zone = dt_util.get_default_time_zone()
+    tolerance = max(DAILY_TOLERANCE_SECONDS, step)
+
+    def _moment(day: date, at: clock_time) -> float:
+        return datetime.combine(day, at, zone).timestamp()
+
+    chosen: list[int] = []
+    day = datetime.fromtimestamp(slots[0], zone).date()
+    first = 0
+    while first < len(slots):
+        following = day + timedelta(days=1)
+        end = bisect_left(slots, _moment(following, clock_time.min), first)
+        if end > first:
+            moment = _moment(day, wanted)
+            after = bisect_left(slots, moment, first, end)
+            # The last frame before that moment and the first one after it;
+            # with both equally far, the earlier one, as the card picks.
+            around = slots[max(after - 1, first) : min(after + 1, end)]
+            off, nearest = min((abs(slot - moment), slot) for slot in around)
+            if off <= tolerance:
+                chosen.append(nearest)
+        first, day = end, following
+    return chosen
+
+
 def _plan(
     frames_dir: Path,
     step: int,
     options: ExportOptions,
     output_dir: Path,
     name: str,
+    grid_offset: int = 0,
 ) -> _Plan:
     """Pick the frames and the output file. Blocking; run in the executor."""
     archive, _off_grid = frame_store.partition_grid(
-        frame_store.scan_slots(frames_dir), step
+        frame_store.scan_slots(frames_dir), step, grid_offset
+    )
+    # Chosen from the whole archive, before the range is cut: a range that
+    # starts at 13:00 must not swap that day's noon frame for the 13:00 one.
+    candidates = (
+        archive
+        if options.daily_time is None
+        else daily_slots(archive, step, options.daily_time)
     )
     slots = [
         slot
-        for slot in archive
+        for slot in candidates
         if (options.start is None or slot >= options.start)
         and (options.end is None or slot <= options.end)
     ]
@@ -382,7 +436,7 @@ def _plan(
         )
 
     gains: dict[int, float] = {}
-    radius = radius_for_strength(options.deflicker)
+    radius = radius_for_strength(options.deflicker, step)
     if radius:
         # Computed over the whole archive grid, not just the selection, so
         # the first and last frames of an export get the same correction
@@ -717,6 +771,7 @@ async def async_build_overlay(
         ),
         language=options.language or hass.config.language,
         show_stamp=options.timestamp,
+        stamp_zone=options.timestamp_timezone,
         readings_width=options.readings_size / 100,
         stamp_width=options.timestamp_size / 100,
     )
@@ -933,6 +988,9 @@ class VideoExporter:
                 # We are the one being cancelled — HA is stopping, or the
                 # script that called the service was. Let it through.
                 raise
+            if self._status.state == STATE_DONE and self._status.result is not None:
+                # Too late: the video was already finished.
+                return self._status.result
             # The export was cancelled from elsewhere (the card's cancel
             # button). To the caller that is a failed call, not a
             # cancellation of the caller itself.
@@ -949,6 +1007,10 @@ class VideoExporter:
 
     async def _async_run(self, options: ExportOptions) -> dict[str, Any]:
         """Render, keeping the status in step with what happens."""
+        # Set here, not only in async_start(): the task starts eagerly, and an
+        # executor job that finishes quickly enough does not pause it. A cancel
+        # arriving meanwhile would find no task and be dropped.
+        self._task = asyncio.current_task()
         self._status = ExportStatus(state=STATE_RUNNING)
         self._notify()
         try:
@@ -974,15 +1036,19 @@ class VideoExporter:
             self._notify()
             raise ExportError("export_failed", error=str(err)) from err
 
-        # The video just took some of it.
-        await self.async_check_folder()
+        # Before the folder check: a cancel that arrives during it is too late,
+        # and must not leave a finished export "running".
         self._status = ExportStatus(
             state=STATE_DONE,
             done=result["frames"],
             total=result["frames"],
             result=result,
         )
-        self._notify()
+        try:
+            # The video just took some of the space there.
+            await self.async_check_folder()
+        finally:
+            self._notify()
         return result
 
     async def _async_render(self, options: ExportOptions) -> dict[str, Any]:
@@ -1006,7 +1072,13 @@ class VideoExporter:
         name = output_dir.name
 
         plan = await hass.async_add_executor_job(
-            _plan, frames_dir, coordinator.step, options, output_dir, name
+            _plan,
+            frames_dir,
+            coordinator.step,
+            options,
+            output_dir,
+            name,
+            coordinator.grid_offset,
         )
         # _plan creates the folder before it picks the file name.
         self._folder_exists = True

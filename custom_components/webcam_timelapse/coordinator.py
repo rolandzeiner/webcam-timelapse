@@ -11,11 +11,10 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
-import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
-    CONF_NAME,
     CONF_PASSWORD,
     CONF_URL,
     CONF_USERNAME,
@@ -24,18 +23,31 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_time_change,
+    async_track_utc_time_change,
+)
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from . import frame_store
-from .capture import CacheValidators, FetchOutcome, fetch_frame
+from .capture import (
+    CacheValidators,
+    FetchOutcome,
+    FetchResult,
+    basic_auth_header,
+    fetch_camera_frame,
+    fetch_frame,
+)
 from .const import (
     CAMERA_STALE_TICKS,
+    CAPTURE_RETRY_DELAYS,
     CAPTURE_SECOND_MAX,
     CAPTURE_SECOND_MIN,
     CONF_CAPTURE_INTERVAL,
     CONF_CAPTURE_LIGHTS,
+    CONF_CAPTURE_START,
     CONF_FRAMES_PATH,
     CONF_HEADERS,
     CONF_LIGHT_SETTLE,
@@ -43,7 +55,9 @@ from .const import (
     CONF_MAX_WIDTH,
     CONF_QUALITY,
     CONF_RETENTION_DAYS,
+    CONF_SOURCE_CAMERA,
     DEFAULT_CAPTURE_INTERVAL,
+    DEFAULT_CAPTURE_START,
     DEFAULT_LIGHT_SETTLE,
     DEFAULT_MAX_SIZE_GB,
     DEFAULT_MAX_WIDTH,
@@ -57,7 +71,7 @@ from .disk_guard import disk_usage, get_guard
 from .disk_policy import gb_to_bytes, prune_to_size
 from .encode import ImageDecodeError, encode_webp, frame_size, measure_luma
 from .lights import CaptureLights, lights_mode, lights_window
-from .schedule import active_hours, is_active
+from .schedule import active_hours, grid_offset, is_active
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -101,7 +115,8 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Owns the capture schedule and the archive's derived state.
 
     Deliberately has **no** ``update_interval``. Captures are driven by
-    ``async_track_time_change`` on the wall-clock grid instead, because a
+    ``async_track_time_change`` (above an hour,
+    ``async_track_utc_time_change``) on a fixed grid instead, because a
     drifting interval would put frames at arbitrary timestamps and destroy
     the "slot = deterministic timestamp" invariant that the on-disk layout
     and the card's index both depend on. The tick sets a flag and asks for
@@ -119,8 +134,10 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._entry = entry
         self._session = async_get_clientsession(hass)
 
-        self.image_url: str = config[CONF_URL]
-        self.camera_name: str = config.get(CONF_NAME, entry.title)
+        #: One of the two is set: the address the frames are fetched from,
+        #: or the camera entity they are taken from.
+        self.image_url: str | None = config.get(CONF_URL)
+        self.source_camera: str | None = config.get(CONF_SOURCE_CAMERA)
         self.interval_minutes: int = config.get(
             CONF_CAPTURE_INTERVAL, DEFAULT_CAPTURE_INTERVAL
         )
@@ -138,7 +155,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         username = config.get(CONF_USERNAME)
         password = config.get(CONF_PASSWORD)
         self._auth_header: str | None = (
-            aiohttp.encode_basic_auth(username, password or "") if username else None
+            basic_auth_header(username, password or "") if username else None
         )
 
         self.frames_dir: Path = entry_frames_dir(hass, entry.entry_id, config)
@@ -147,6 +164,10 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         self.step: int = self.interval_minutes * 60
         self.capture_second: int = capture_second_for(entry.entry_id)
+        start = dt_util.parse_time(
+            str(config.get(CONF_CAPTURE_START, DEFAULT_CAPTURE_START))
+        )
+        self.grid_offset = grid_offset(self.interval_minutes, start)
 
         self.capture_lights = CaptureLights(
             hass,
@@ -159,7 +180,6 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # Live-capture state
         self.last_frame: bytes | None = None
-        self.last_frame_slot: int | None = None
         #: Width and height of the newest stored frame, for the card's export
         #: panel and its choice of sizes: the card itself may only ever see
         #: the smaller copies. Read from the newest frame once, then kept up
@@ -171,6 +191,11 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         self.paused = False
         self._capture_pending = False
+        # The slot a retry is due for, how many were made for it, and the
+        # timer of the next one.
+        self._retry_slot: int | None = None
+        self._retries = 0
+        self._unsub_retry: Callable[[], None] | None = None
         # Serialises captures. A slow camera plus a short interval can put
         # two ticks in flight at once, and two concurrent encodes on a Pi
         # is exactly the wrong thing to allow.
@@ -228,20 +253,25 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         else:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
-        # Every allowed interval divides 60, so this lands on a clean
-        # wall-clock grid. The second is this entry's own: late enough for
-        # the camera to finish writing the frame it publishes on the minute
-        # boundary, and different from the second most other installs of
-        # the same camera fetch on.
-        minutes = list(range(0, 60, self.interval_minutes))
-        self._unsub.append(
-            async_track_time_change(
+        # Keep long intervals on a uniform UTC grid across DST changes.
+        if self.interval_minutes > 60:
+            capture_timer = async_track_utc_time_change(
                 self.hass,
                 self._async_tick,
-                minute=minutes,
+                hour=list(
+                    range(self.grid_offset // 3600, 24, self.interval_minutes // 60)
+                ),
+                minute=self.grid_offset // 60 % 60,
                 second=self.capture_second,
             )
-        )
+        else:
+            capture_timer = async_track_time_change(
+                self.hass,
+                self._async_tick,
+                minute=list(range(0, 60, self.interval_minutes)),
+                second=self.capture_second,
+            )
+        self._unsub.append(capture_timer)
 
         # Frames captured before luminance was recorded have none, so the
         # flicker correction would do nothing for them — for a full
@@ -258,6 +288,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for unsub in self._unsub:
             unsub()
         self._unsub.clear()
+        self._cancel_retry()
 
     # ------------------------------------------------------------------
     # Capture
@@ -265,6 +296,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_tick(self, now: datetime) -> None:
         """Grid tick — request a refresh that performs a capture."""
+        self._cancel_retry()
         if self.paused:
             return
         # Outside the active hours the slot is simply left empty. Not a
@@ -278,6 +310,40 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         self._capture_pending = True
         await self.async_refresh()
+
+    @callback
+    def _schedule_retry(self, slot: int) -> None:
+        """Try a failed capture again, at the intervals longer than an hour.
+
+        One unreachable moment would otherwise leave the entities unavailable
+        and the slot empty for up to a day.
+        """
+        if self.interval_minutes <= 60 or self._retries >= len(CAPTURE_RETRY_DELAYS):
+            return
+        delay = CAPTURE_RETRY_DELAYS[self._retries]
+        self._retries += 1
+        self._unsub_retry = async_call_later(
+            self.hass, delay, partial(self._async_retry, slot)
+        )
+
+    async def _async_retry(self, slot: int, _now: datetime) -> None:
+        """Capture into the slot that stayed empty."""
+        self._unsub_retry = None
+        if self.paused:
+            return
+        if (guard := get_guard(self.hass)) is not None and guard.capture_blocked:
+            return
+        self._retry_slot = slot
+        await self.async_refresh()
+
+    @callback
+    def _cancel_retry(self) -> None:
+        """Forget a failed capture: it succeeded, or a new one is due."""
+        self._retries = 0
+        self._retry_slot = None
+        if self._unsub_retry is not None:
+            self._unsub_retry()
+            self._unsub_retry = None
 
     @callback
     def async_set_paused(self, paused: bool) -> None:
@@ -359,6 +425,33 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return removed
 
     @property
+    def configuration_url(self) -> str | None:
+        """The camera's own web page for the device entry, if it has an address."""
+        parsed = urlparse(self.image_url or "")
+        return f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else None
+
+    async def _async_fetch(
+        self,
+        validators: CacheValidators | None = None,
+        previous_digest: str | None = None,
+    ) -> FetchResult:
+        """One frame from this entry's source, whichever kind it is."""
+        if self.source_camera is not None:
+            return await fetch_camera_frame(
+                self.hass, self.source_camera, previous_digest=previous_digest
+            )
+        assert self.image_url is not None
+        return await fetch_frame(
+            self._session,
+            self.image_url,
+            validators=validators,
+            previous_digest=previous_digest,
+            extra_headers=self._extra_headers,
+            auth_header=self._auth_header,
+            verify_ssl=self.verify_ssl,
+        )
+
+    @property
     def live_frame(self) -> bytes | None:
         """Most recent image bytes, for the camera entity."""
         return self.last_frame
@@ -373,13 +466,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         make the camera-offline signal depend on how many dashboards
         happen to be open.
         """
-        result = await fetch_frame(
-            self._session,
-            self.image_url,
-            extra_headers=self._extra_headers,
-            auth_header=self._auth_header,
-            verify_ssl=self.verify_ssl,
-        )
+        result = await self._async_fetch()
         if result.raw is None:
             return
 
@@ -391,12 +478,22 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_capture_now(self, *, allow_overwrite: bool = False) -> int:
         """Capture immediately, snapping to the nearest grid slot.
 
+        Above an hour the nearest slot can be half a day ahead: the frame
+        would carry a time that has not come yet, and the scheduled capture
+        would then overwrite it. Those intervals use the latest slot that
+        has already passed, which a missed capture leaves free.
+
         Raises:
             UpdateFailed: the fetch or encode failed.
             FileExistsError: the target slot already holds a frame and
                 ``allow_overwrite`` is False.
         """
-        slot = frame_store.slot_for(dt_util.utcnow().timestamp(), self.step)
+        snap = (
+            frame_store.slot_before
+            if self.interval_minutes > 60
+            else frame_store.slot_for
+        )
+        slot = snap(dt_util.utcnow().timestamp(), self.step, self.grid_offset)
         if not allow_overwrite:
             exists = await self.hass.async_add_executor_job(
                 frame_store.frame_path(self.frames_dir, slot).exists
@@ -418,14 +515,9 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # switches a light: at a 30-second refresh that would be a
             # strobe.
             async with self.capture_lights.lit():
-                result = await fetch_frame(
-                    self._session,
-                    self.image_url,
-                    validators=None if force else self._validators,
-                    previous_digest=None if force else self._last_digest,
-                    extra_headers=self._extra_headers,
-                    auth_header=self._auth_header,
-                    verify_ssl=self.verify_ssl,
+                result = await self._async_fetch(
+                    None if force else self._validators,
+                    None if force else self._last_digest,
                 )
             self._validators = result.validators
 
@@ -486,8 +578,8 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self.hass.async_add_executor_job(_persist)
 
             self.last_frame = frame.data
-            self.last_frame_slot = slot
             self.frame_size = (frame.width, frame.height)
+            self._cancel_retry()
             return True
 
     # ------------------------------------------------------------------
@@ -496,6 +588,7 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Capture if a tick asked for it, then rebuild the archive state."""
+        due, self._retry_slot = self._retry_slot, None
         if self._capture_pending:
             self._capture_pending = False
             # Take this entry's share of the capture second back out before
@@ -506,10 +599,17 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # in, an entry on second 29 would sit half a second from the
             # next slot on the one-minute grid.
             now = dt_util.utcnow().timestamp()
-            slot = frame_store.slot_for(
-                now - (self.capture_second - CAPTURE_SECOND_MIN), self.step
+            due = frame_store.slot_for(
+                now - (self.capture_second - CAPTURE_SECOND_MIN),
+                self.step,
+                self.grid_offset,
             )
-            await self._async_capture(slot)
+        if due is not None:
+            try:
+                await self._async_capture(due)
+            except UpdateFailed:
+                self._schedule_retry(due)
+                raise
 
         return await self._async_scan_and_prune()
 
@@ -549,25 +649,17 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     slots = slots[len(gone) :]
                     frame_store.compact_luma(self.frames_dir, set(slots))
 
-            # Frames left behind by a change of capture interval. Only a
-            # coarser interval strands them (600 is a multiple of 60, so
-            # going finer keeps old frames addressable); they have no
-            # position on the current grid, so the timeline cannot show
-            # them.
-            #
-            # They are deliberately NOT deleted. Switching a fortnight of
-            # one-minute captures to five minutes would orphan ~16,000
-            # frames at once, and deleting that much history because a
-            # dropdown changed is not a trade the user agreed to. Left in
-            # place they cost only disk that retention reclaims on the
-            # normal schedule, and the decision stays reversible — going
-            # back to the finer interval makes them addressable again.
-            slots, off_grid = frame_store.partition_grid(slots, self.step)
+            # Changing the interval or start time can leave older frames
+            # off the current grid. Keep them on disk so restoring the
+            # previous settings makes them visible again until they expire.
+            slots, off_grid = frame_store.partition_grid(
+                slots, self.step, self.grid_offset
+            )
             if off_grid:
                 _LOGGER.info(
                     "%s: %d stored frame(s) sit off the %d-minute capture "
                     "grid and are hidden from the timeline. They were taken "
-                    "at a different interval; they stay on disk and expire "
+                    "on a different schedule and stay on disk until they expire "
                     "with the retention window.",
                     self._entry.title,
                     len(off_grid),
@@ -579,9 +671,13 @@ class WebcamTimelapseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if raw is not None:
                     with contextlib.suppress(ImageDecodeError):
                         self.frame_size = frame_size(raw)
+                        # For the camera entity to show after a restart: the
+                        # next capture can be a day away.
+                        if self.last_frame is None:
+                            self.last_frame = raw
 
             return {
-                "index": frame_store.build_index(slots, self.step),
+                "index": frame_store.build_index(slots, self.step, self.grid_offset),
                 "frame_count": len(slots),
                 "bytes_used": frame_store.disk_usage(self.frames_dir),
                 "disk_free_percent": _free_percent(self.frames_dir),

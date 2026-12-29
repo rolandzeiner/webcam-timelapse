@@ -47,6 +47,15 @@ def test_slot_for_snaps_to_grid() -> None:
     assert frame_store.slot_for(1_754_050_197, STEP) == 1_754_050_200
 
 
+@pytest.mark.parametrize("step", [7200, 14400, 21600, 43200, 86400])
+@pytest.mark.parametrize("offset", [0, 2700])
+def test_slot_before_is_on_the_grid_and_never_ahead(step: int, offset: int) -> None:
+    for moment in range(1_754_050_200, 1_754_050_200 + 2 * step, step // 7):
+        slot = frame_store.slot_before(moment, step, offset)
+        assert (slot - offset) % step == 0
+        assert 0 <= moment - slot < step
+
+
 def test_slot_for_always_returns_a_multiple_of_step() -> None:
     for offset in range(0, 600, 37):
         slot = frame_store.slot_for(1_754_050_200 + offset, STEP)
@@ -148,6 +157,7 @@ def test_scan_slots_ignores_foreign_files(frames_dir: Path) -> None:
     (frames_dir / "README.txt").write_text("hands off")
     (frames_dir / "notaslot.webp").write_bytes(b"x")
     (frames_dir / "-17.webp").write_bytes(b"x")
+    (frames_dir / "².webp").write_bytes(b"x")
     (frames_dir / "1754050800.webp.tmp").write_bytes(b"x")
     (frames_dir / "1754050900.jpg").write_bytes(b"x")
 

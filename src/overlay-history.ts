@@ -71,7 +71,7 @@ interface OverlayHistoryOptions {
    * Off by default, and deliberately opt-in per entity: a generic card
    * cannot assume any attribute exists on an entity the user chose, and
    * requesting attributes turns a ~20 KB history payload into ~500 KB.
-   * The Kleine Erlauf gauges are the motivating case — their Node-RED
+   * River gauges fed through Node-RED are the motivating case: the
    * feed publishes a `timestamp` attribute that lags `last_changed` by
    * about ten minutes.
    */

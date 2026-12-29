@@ -3,16 +3,18 @@
     "step": {
       "user": {
         "title": "Add a webcam",
-        "description": "Point this at a URL that returns a single still image. Home Assistant fetches it on a schedule and keeps the frames so you can scrub back through them.",
+        "description": "Give the address of a single still image, or pick a camera that is already in Home Assistant. A frame is saved on a schedule and kept, so you can scrub back through them.",
         "data": {
           "name": "Name",
           "url": "Image URL",
+          "source_camera": "Camera in Home Assistant",
           "capture_interval": "Capture every",
           "retention_days": "Keep frames for",
           "max_size_gb": "Maximum archive size"
         },
         "data_description": {
-          "url": "The direct link to the image itself, not the page it sits on. It usually ends in .jpg or .png.",
+          "url": "The direct link to the image itself, not the page it sits on. It usually ends in .jpg or .png. Leave it empty if you pick a camera below.",
+          "source_camera": "Instead of an image URL: any camera another integration provides. Leave the URL empty.",
           "capture_interval": "How often to save a frame. Shorter intervals use more disk and put more load on the camera's server.",
           "retention_days": "Older frames are deleted automatically. 0 keeps them until Maximum archive size or the disk space rule removes the oldest. At 10 minutes and 1024 px, one day is roughly 10 MB.",
           "max_size_gb": "The oldest frames are deleted once the archive is larger than this, even before they are as old as Keep frames for. 0 means no limit."
@@ -43,12 +45,14 @@
               "active_hours": "Only capture during active hours",
               "active_sun": "Sunrise to sunset",
               "active_start": "From",
+              "capture_start": "Capture start time (UTC)",
               "active_end": "To"
             },
             "data_description": {
               "active_hours": "Leave it off to capture around the clock. Turn it on for a camera that shows nothing at night: no dark frames, less disk.",
               "active_sun": "Captures while the sun is up at your home's location, so the window moves with the seasons. From and To are ignored.",
               "active_start": "Ignored while “Sunrise to sunset” is on. A window across midnight, such as 22:00 to 06:00, works.",
+              "capture_start": "Applies to intervals longer than one hour. For a 24-hour interval, captures run daily at this UTC time.",
               "active_end": "Ignored while “Sunrise to sunset” is on. From this time on no frames are saved until the next start."
             }
           },
@@ -77,6 +81,7 @@
         "data": {
           "name": "Name",
           "url": "Image URL",
+          "source_camera": "Camera in Home Assistant",
           "capture_interval": "Capture every",
           "retention_days": "Keep frames for",
           "max_size_gb": "Maximum archive size"
@@ -100,12 +105,14 @@
               "active_hours": "Only capture during active hours",
               "active_sun": "Sunrise to sunset",
               "active_start": "From",
+              "capture_start": "Capture start time (UTC)",
               "active_end": "To"
             },
             "data_description": {
               "active_hours": "Leave it off to capture around the clock. Turn it on for a camera that shows nothing at night: no dark frames, less disk.",
               "active_sun": "Captures while the sun is up at your home's location, so the window moves with the seasons. From and To are ignored.",
               "active_start": "Ignored while “Sunrise to sunset” is on. A window across midnight, such as 22:00 to 06:00, works.",
+              "capture_start": "Applies to intervals longer than one hour. For a 24-hour interval, captures run daily at this UTC time. Changing it hides the frames taken at other times. They stay on disk and come back when you set the old time again.",
               "active_end": "Ignored while “Sunrise to sunset” is on. From this time on no frames are saved until the next start."
             }
           },
@@ -128,6 +135,7 @@
           }
         },
         "data_description": {
+          "source_camera": "Instead of an image URL: any camera another integration provides. Leave the URL empty.",
           "max_size_gb": "The oldest frames are deleted once the archive is larger than this, even before they are as old as Keep frames for. 0 means no limit."
         }
       },
@@ -141,6 +149,8 @@
       }
     },
     "error": {
+      "one_source": "Enter an image URL or pick a camera, one of the two.",
+      "camera_no_image": "That camera returned no picture. Check that it is switched on and shows a picture in Home Assistant.",
       "cannot_connect": "Could not reach that URL. Check the address, and that Home Assistant can see the camera.",
       "invalid_auth": "The camera rejected those credentials.",
       "invalid_url": "That does not look like a complete URL.",
@@ -151,14 +161,15 @@
       "invalid_light": "Only lights and switches can be used as capture lights.",
       "invalid_light_window": "The time window has to start and end at different times.",
       "invalid_active_window": "The active hours start and end at the same time.",
+      "active_hours_miss_capture": "No capture falls within the active hours at this interval and start time. Change the interval, the start time or the active hours.",
       "frames_path_public": "That folder is inside www, which Home Assistant serves without login at /local/. Choose a folder outside www.",
       "frames_path_shared": "Another camera already stores its frames in that folder. Give each camera a folder of its own."
     },
     "abort": {
-      "already_configured": "This image URL is already set up.",
+      "already_configured": "This camera is already set up.",
       "reauth_successful": "Credentials updated.",
       "reconfigure_successful": "Settings updated.",
-      "unique_id_mismatch": "That URL belongs to a different camera than the one you are reconfiguring."
+      "unique_id_mismatch": "That is a different camera than the one you are reconfiguring. Add it as a new one, so each keeps its own archive."
     }
   },
   "options": {
@@ -191,12 +202,14 @@
               "active_hours": "Only capture during active hours",
               "active_sun": "Sunrise to sunset",
               "active_start": "From",
+              "capture_start": "Capture start time (UTC)",
               "active_end": "To"
             },
             "data_description": {
               "active_hours": "Leave it off to capture around the clock. Turn it on for a camera that shows nothing at night: no dark frames, less disk.",
               "active_sun": "Captures while the sun is up at your home's location, so the window moves with the seasons. From and To are ignored.",
               "active_start": "Ignored while “Sunrise to sunset” is on. A window across midnight, such as 22:00 to 06:00, works.",
+              "capture_start": "Applies to intervals longer than one hour. For a 24-hour interval, captures run daily at this UTC time. Changing it hides the frames taken at other times. They stay on disk and come back when you set the old time again.",
               "active_end": "Ignored while “Sunrise to sunset” is on. From this time on no frames are saved until the next start."
             }
           },
@@ -245,6 +258,7 @@
       "invalid_light": "Only lights and switches can be used as capture lights.",
       "invalid_light_window": "The time window has to start and end at different times.",
       "invalid_active_window": "The active hours start and end at the same time.",
+      "active_hours_miss_capture": "No capture falls within the active hours at this interval and start time. Change the interval, the start time or the active hours.",
       "frames_path_public": "That folder is inside www, which Home Assistant serves without login at /local/. Choose a folder outside www.",
       "frames_path_shared": "Another camera already stores its frames in that folder. Give each camera a folder of its own."
     }
@@ -268,7 +282,12 @@
         "15": "Every 15 minutes",
         "20": "Every 20 minutes",
         "30": "Every 30 minutes",
-        "60": "Every hour"
+        "60": "Every hour",
+        "120": "Every 2 hours",
+        "240": "Every 4 hours",
+        "360": "Every 6 hours",
+        "720": "Every 12 hours",
+        "1440": "Every 24 hours"
       }
     },
     "max_width": {
@@ -407,6 +426,10 @@
           "name": "Date and time size",
           "description": "Width of the date and time, as a percentage of the video's width."
         },
+        "timestamp_timezone": {
+          "name": "Show the timezone",
+          "description": "Adds the timezone to the date and time, such as CET."
+        },
         "overlay": {
           "name": "Sensor readings",
           "description": "Readings to draw on the video, in the same form as the card's configuration: entities, entities_left, overlay_title, overlay_title_left, graph_hours, show_graph and show_sun."
@@ -434,6 +457,10 @@
         "every": {
           "name": "Use every nth frame",
           "description": "1 uses every frame. 5 uses every fifth: the timelapse runs five times as fast and the video is a fifth as long."
+        },
+        "daily_time": {
+          "name": "One picture per day at",
+          "description": "Use only one picture per day, the one nearest this time of day. Days without a picture within two hours of it are left out. Empty uses all pictures."
         }
       }
     }
@@ -465,6 +492,12 @@
     },
     "connection_error": {
       "message": "Could not reach the camera: {error_type} ({error})."
+    },
+    "source_unavailable": {
+      "message": "The camera {entity_id} is not available in Home Assistant right now."
+    },
+    "source_error": {
+      "message": "The camera {entity_id} returned no picture: {error}"
     },
     "empty_response": {
       "message": "The camera returned an empty response."
@@ -503,7 +536,7 @@
   "issues": {
     "camera_offline": {
       "title": "{entry_title} has stopped sending new images",
-      "description": "The last {ticks} captures returned exactly the same image, which usually means the camera, or the software feeding it, has stopped. Frames are not being saved until it recovers, so the timelapse will show a gap for this period.\n\nCheck that the camera is powered on and that its image URL still opens in a browser."
+      "description": "The last {ticks} captures returned exactly the same image, which usually means the camera, or the software feeding it, has stopped. Frames are not being saved until it recovers, so the timelapse will show a gap for this period.\n\nCheck that the camera is powered on and that its picture still changes: open its image URL in a browser, or the camera itself in Home Assistant."
     },
     "frames_public": {
       "title": "{entry_title}: frames are public",

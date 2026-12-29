@@ -1,4 +1,4 @@
-"""Fetching a single still frame from an arbitrary camera URL.
+"""Fetching a single still frame, from an image URL or a camera entity.
 
 Because the URL is user-supplied, this module carries guards a
 single-vendor integration would not need: a scheme check, a
@@ -12,11 +12,15 @@ entry.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 from dataclasses import dataclass, field
 from enum import Enum
 
 import aiohttp
+from homeassistant.components.camera import async_get_image
+from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
@@ -89,6 +93,17 @@ def request_headers(
     return headers
 
 
+def basic_auth_header(username: str, password: str) -> str:
+    """The Authorization header for HTTP basic authentication.
+
+    Written out, because aiohttp's `encode_basic_auth` is missing on the older
+    supported versions of Home Assistant, and its `BasicAuth` class is
+    deprecated and leaves with aiohttp 4.
+    """
+    credentials = f"{username}:{password}".encode()
+    return f"Basic {base64.b64encode(credentials).decode('ascii')}"
+
+
 def body_digest(raw: bytes) -> str:
     """Short content hash used to spot a frozen camera.
 
@@ -99,6 +114,74 @@ def body_digest(raw: bytes) -> str:
     well-behaved ones.
     """
     return hashlib.blake2b(raw, digest_size=16).hexdigest()
+
+
+def _judge(
+    raw: bytes,
+    previous_digest: str | None,
+    content_type: str | None,
+    validators: CacheValidators,
+) -> FetchResult:
+    """Turn a downloaded image into a result: new, or the same as last time."""
+    if not raw:
+        raise UpdateFailed(
+            translation_domain=DOMAIN,
+            translation_key="empty_response",
+        )
+
+    digest = body_digest(raw)
+    if previous_digest is not None and digest == previous_digest:
+        # Byte-identical to last tick: the camera is stuck. Report it as
+        # unchanged so the slot becomes a gap rather than a duplicate.
+        return FetchResult(FetchOutcome.UNCHANGED, digest=digest, validators=validators)
+
+    return FetchResult(
+        FetchOutcome.FRESH,
+        raw=raw,
+        digest=digest,
+        content_type=content_type or None,
+        validators=validators,
+    )
+
+
+async def fetch_camera_frame(
+    hass: HomeAssistant, entity_id: str, *, previous_digest: str | None = None
+) -> FetchResult:
+    """Take one frame from a camera entity another integration provides.
+
+    That integration owns the connection, credentials included, so every
+    failure is an ``UpdateFailed`` here. Its ``ConfigEntryAuthFailed`` too:
+    passed on, it would ask for credentials this entry doesn't have.
+    """
+    state = hass.states.get(entity_id)
+    if state is None or state.state == STATE_UNAVAILABLE:
+        raise UpdateFailed(
+            translation_domain=DOMAIN,
+            translation_key="source_unavailable",
+            translation_placeholders={"entity_id": entity_id},
+        )
+    try:
+        image = await async_get_image(hass, entity_id, timeout=FETCH_TIMEOUT_SECONDS)
+    except Exception as err:
+        raise UpdateFailed(
+            translation_domain=DOMAIN,
+            translation_key="source_error",
+            translation_placeholders={
+                "entity_id": entity_id,
+                "error": str(err) or type(err).__name__,
+            },
+        ) from err
+
+    if len(image.content) > MAX_IMAGE_BYTES:
+        raise UpdateFailed(
+            translation_domain=DOMAIN,
+            translation_key="image_too_large",
+            translation_placeholders={
+                "size": str(len(image.content)),
+                "limit": str(MAX_IMAGE_BYTES),
+            },
+        )
+    return _judge(image.content, previous_digest, image.content_type, CacheValidators())
 
 
 async def fetch_frame(
@@ -121,10 +204,6 @@ async def fetch_frame(
     headers = request_headers(USER_AGENT, extra_headers)
     headers.update(validators.to_request_headers())
     if auth_header:
-        # Built with aiohttp.encode_basic_auth rather than passing a
-        # BasicAuth object: that class is deprecated and disappears in
-        # aiohttp 4.0, and inheriting that kind of rot is precisely how the
-        # prior art broke on four separate HA releases.
         headers["Authorization"] = auth_header
 
     timeout = aiohttp.ClientTimeout(total=FETCH_TIMEOUT_SECONDS)
@@ -216,23 +295,4 @@ async def fetch_frame(
             },
         ) from err
 
-    raw = b"".join(chunks)
-    if not raw:
-        raise UpdateFailed(
-            translation_domain=DOMAIN,
-            translation_key="empty_response",
-        )
-
-    digest = body_digest(raw)
-    if previous_digest is not None and digest == previous_digest:
-        # Byte-identical to last tick: the camera is stuck. Report it as
-        # unchanged so the slot becomes a gap rather than a duplicate.
-        return FetchResult(FetchOutcome.UNCHANGED, digest=digest, validators=validators)
-
-    return FetchResult(
-        FetchOutcome.FRESH,
-        raw=raw,
-        digest=digest,
-        content_type=content_type or None,
-        validators=validators,
-    )
+    return _judge(b"".join(chunks), previous_digest, content_type, validators)

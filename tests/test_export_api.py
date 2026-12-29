@@ -7,6 +7,7 @@ callers actually touch.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -393,20 +394,24 @@ async def test_service_passes_sizes_and_positions_through(
                 "overlay": {"entities": [{"entity": "sensor.co2"}]},
                 "readings_size": 25,
                 "timestamp_size": 10,
+                "timestamp_timezone": True,
                 "readings_position": "bottom",
                 "aspect": "portrait",
                 "crop_position": 20,
                 "every": 5,
+                "daily_time": "12:30:00",
             },
             blocking=True,
         )
 
     (options,) = seen
     assert (options.readings_size, options.timestamp_size) == (25, 10)
+    assert options.timestamp_timezone is True
     assert options.readings_position == "bottom"
     assert options.readings_position_left is None
     assert (options.aspect, options.crop_position, options.every) == ("portrait", 20, 5)
     assert options.crop == (9 / 16, 0.2)
+    assert options.daily_time == dt.time(12, 30)
 
 
 async def test_service_rejects_an_unknown_aspect(
@@ -443,8 +448,20 @@ async def test_ws_unsubscribing_stops_the_events(
 
 
 async def test_ws_start_while_running_is_refused_with_a_code_the_card_knows(
-    hass: HomeAssistant, hass_ws_client, entry_with_frames: Any
+    hass: HomeAssistant, hass_ws_client, entry_with_frames: Any, tmp_path: Path
 ) -> None:
+    # Held open until the refusal is in: six frames are encoded faster than
+    # a busy CI runner opens the websocket.
+    release = tmp_path / "release"
+    install_ffmpeg(
+        hass,
+        tmp_path,
+        "import pathlib, time\n"
+        "data = sys.stdin.buffer.read()\n"
+        f"while not pathlib.Path({str(release)!r}).exists():\n"
+        "    time.sleep(0.01)\n"
+        "open(sys.argv[-1], 'wb').write(b'bytes=%d' % len(data))",
+    )
     exporter = async_get_exporter(hass, entry_with_frames)
     running = exporter.async_start(ExportOptions())
     client = await hass_ws_client(hass)
@@ -456,6 +473,7 @@ async def test_ws_start_while_running_is_refused_with_a_code_the_card_knows(
 
     assert not response["success"]
     assert response["error"]["code"] == "export_running"
+    release.touch()
     await running
 
 
@@ -490,6 +508,48 @@ async def test_ws_cancel(
     assert exporter.status.state == "cancelled"
     folder = media_dir / "webcam_timelapse" / "test_cam"
     assert not folder.exists() or list(folder.iterdir()) == []
+
+
+async def test_a_cancel_after_the_last_frame_leaves_a_finished_export(
+    hass: HomeAssistant, entry_with_frames: Any
+) -> None:
+    """The video is there; only the look at the folder was still going on."""
+    exporter = async_get_exporter(hass, entry_with_frames)
+    checking = asyncio.Event()
+
+    async def check() -> None:
+        checking.set()
+        await asyncio.Event().wait()
+
+    with patch.object(exporter, "async_check_folder", check):
+        task = exporter.async_start(ExportOptions())
+        async with asyncio.timeout(10):
+            await checking.wait()
+        assert exporter.async_cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    assert exporter.status.state == "done"
+
+
+async def test_a_waiting_action_gets_the_video_a_late_cancel_found_finished(
+    hass: HomeAssistant, entry_with_frames: Any
+) -> None:
+    exporter = async_get_exporter(hass, entry_with_frames)
+    checking = asyncio.Event()
+
+    async def check() -> None:
+        checking.set()
+        await asyncio.Event().wait()
+
+    with patch.object(exporter, "async_check_folder", check):
+        waiting = hass.async_create_task(exporter.async_export(ExportOptions()))
+        async with asyncio.timeout(10):
+            await checking.wait()
+            assert exporter.async_cancel()
+            result = await waiting
+
+    assert result == exporter.status.result
 
 
 @pytest.mark.parametrize(

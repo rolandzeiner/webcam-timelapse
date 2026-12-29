@@ -305,6 +305,34 @@ describe("request", () => {
     expect(request).toMatchObject({ aspect: "portrait", crop_position: 100, every: 60 });
   });
 
+  it("asks for one picture per day only when the card shows that", () => {
+    const start = (extra: { dailyTime?: string }) =>
+      exportRequest(
+        config(),
+        index(10),
+        { start: 0, end: 9 },
+        { ...choices, ...extra },
+        "en",
+        resolve,
+      );
+    expect(start({ dailyTime: "12:00" })).toMatchObject({ daily_time: "12:00" });
+    expect(start({})).not.toHaveProperty("daily_time");
+  });
+
+  it("names the timezone when the card does", () => {
+    const start = (show_timezone?: boolean): unknown =>
+      exportRequest(
+        config(show_timezone === undefined ? {} : { show_timezone }),
+        index(10),
+        { start: 0, end: 9 },
+        choices,
+        "en",
+        resolve,
+      );
+    expect(start(true)).toMatchObject({ timestamp_timezone: true });
+    expect(start()).not.toHaveProperty("timestamp_timezone");
+  });
+
   it("leaves the readings out when they are switched off", () => {
     const request = exportRequest(
       config({ entities: [{ entity: "sensor.co2" }] }),
@@ -396,8 +424,10 @@ describe("mediaBrowserPath", () => {
   it("opens the media browser on the folder, as the panel encodes it", () => {
     // One segment, `<type>,<id>` encoded whole; a local folder's type is
     // the empty string, so the segment starts with an encoded comma.
-    expect(mediaBrowserPath("media-source://media_source/local/webcam_timelapse/wieselburg")).toBe(
-      "/media-browser/browser/%2Cmedia-source%3A%2F%2Fmedia_source%2Flocal%2Fwebcam_timelapse%2Fwieselburg",
+    expect(
+      mediaBrowserPath("media-source://media_source/local/webcam_timelapse/mountain_lake"),
+    ).toBe(
+      "/media-browser/browser/%2Cmedia-source%3A%2F%2Fmedia_source%2Flocal%2Fwebcam_timelapse%2Fmountain_lake",
     );
   });
 

@@ -8,7 +8,7 @@
 # not at all. mypy needs no rev: its hook runs the venv's own mypy.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6 # == requirements_test.txt
+    rev: v0.17.8 # == requirements_test.txt
     hooks:
       - id: ruff
         args: [--fix]
@@ -18,7 +18,7 @@ repos:
       - id: ruff-format
 
   # mypy runs from the repo's venv, the one CONTRIBUTING sets up, so it checks
-  # against the Home Assistant the tests run on (the one PHACC pins). A
+  # against the Home Assistant the tests run on (the one the test package pins). A
   # mirrors-mypy env installs the newest Home Assistant instead, and building
   # it inside a commit fails: habluetooth 7.2.2 ships only an sdist, and its
   # poetry-core build breaks on the GIT_DIR that git exports to hooks.

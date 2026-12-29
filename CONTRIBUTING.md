@@ -27,10 +27,10 @@ Before a PR, run the gate in *Verification gate*. It is what CI runs, so failing
 ## Python environment
 
 - The project uses [`uv`](https://docs.astral.sh/uv/) for Python environments, the same tool CI installs with (`astral-sh/setup-uv` and `uv pip install --system`), so a gate that passes locally resolves what CI resolves. Plain `python -m venv` and `pip` work too.
-- `3.14` is the CI interpreter and what `pytest-homeassistant-custom-component` requires. It is deliberately not the support floor; see *Two Python versions*.
+- `3.14` is the CI interpreter and what `pytest-homeassistant` requires. It is deliberately not the support floor; see *Two Python versions*.
 - `pre-commit install` runs ruff, ruff-format, mypy and `vp check` on every commit, plus the whitespace hooks, from which the built bundle is excluded (see *Card toolchain*). It also runs `actionlint` on any workflow file you stage, through your system binary (`brew install actionlint`; keep the `rev` in `.pre-commit-config.yaml` equal to `actionlint --version`). `actionlint` is deliberately not in CI: `validate.yml` runs on a nightly cron, and an unpinned linter shipping a new rule would turn the repo red overnight with no code change. As a hook it costs no CI time and reports while you are still editing the file.
-- A venv built months ago drifts from `requirements_test.txt`. Re-run `uv pip install -U -r requirements_test.txt` after a pin bump and whenever you come back to the repo; the `-U` is what moves a floating range such as PHACC's.
-- `requirements_test.txt` carries its own rules in its header comment: PHACC governs the test stack, and nothing it pins is declared again.
+- A venv built months ago drifts from `requirements_test.txt`. Re-run `uv pip install -U -r requirements_test.txt` after a pin bump and whenever you come back to the repo; the `-U` is what moves a floating range such as the test package's.
+- `requirements_test.txt` carries its own rules in its header comment: Home Assistant's own test package governs the test stack, and nothing it pins is declared again.
 - `custom_components/webcam_timelapse/_dev_fixture.py` is gitignored and the `no-dev-fixture` CI job fails if it ever lands. It injects synthetic data for local card work.
 
 ## Two Python versions
@@ -42,10 +42,10 @@ Every change has to respect both, and conflating them has shipped a broken relea
 | **Runtime**: what we develop and test on | 3.14 | `validate.yml` `tests` job, your local venv |
 | **Floor**: the oldest Python we must still run on | 3.13 | `pyproject.toml` `[tool.ruff] target-version`, the `compile-floor-python` CI job |
 
-The floor is whatever `hacs.json`'s `homeassistant` value requires. HA 2025.5.0 declares `REQUIRED_PYTHON_VER = (3, 13, …)`, which you can check rather than remember:
+The floor is whatever `hacs.json`'s `homeassistant` value requires. HA 2025.11.0 declares `REQUIRED_PYTHON_VER = (3, 13, …)`, which you can check rather than remember:
 
 ```bash
-gh api "repos/home-assistant/core/contents/homeassistant/const.py?ref=2025.5.0" \
+gh api "repos/home-assistant/core/contents/homeassistant/const.py?ref=2025.11.0" \
   --jq .content | base64 -d | grep REQUIRED_PYTHON_VER
 ```
 
@@ -95,7 +95,7 @@ Copy `custom_components/webcam_timelapse/` into your Home Assistant config's `cu
 
 ```bash
 # Python
-pytest tests/ -v
+pytest tests/ -v -n 4
 mypy --strict --ignore-missing-imports custom_components/webcam_timelapse
 ruff check .
 ruff format --check .                     # separate: `ruff check` never inspects formatting
@@ -123,14 +123,14 @@ Two of these are easy to skip and expensive to skip:
 
 ## Tests
 
-**Python.** `pytest tests/` runs on `pytest-homeassistant-custom-component`. `tests/conftest.py` holds what a new test starts from: `make_jpeg()` renders a synthetic frame, `make_entry()` and `setup_entry()` build and load a config entry, `write_frames()` and `grid_slots()` fill an archive on the capture grid, `install_ffmpeg()` and the `ffmpeg` fixture put a few lines of Python where the exporter expects the binary, and four autouse fixtures are on in every test (`auto_enable_custom_integrations`, `mock_aiohttp_session`, `isolate_frames_dir` and `no_deprecated_ha_api`). `test_frame_store.py`, `test_encode.py`, `test_overlay.py` and `test_deflicker.py` run without the HA harness, because the modules they test import nothing from Home Assistant (see *Home Assistant conventions*). `test_overlay.py` and `test_deflicker.py` carry the same cases as `src/overlay-history.test.ts` and `src/deflicker.test.ts`, since the Python ports must agree with the card. `test_export.py` drives the exporter against the ffmpeg stand-in; one test uses the real binary and is skipped where it is not installed. `test_export_history.py` is the one file that runs against a real recorder. `test_versions.py` pins the version pair and the User-Agent. The harness traps that cost an afternoon:
+**Python.** `pytest tests/` runs on `pytest-homeassistant`, the test package Home Assistant publishes with every version. `tests/conftest.py` holds what a new test starts from: `make_jpeg()` renders a synthetic frame, `make_entry()` and `setup_entry()` build and load a config entry, `write_frames()` and `grid_slots()` fill an archive on the capture grid, `install_ffmpeg()` and the `ffmpeg` fixture put a few lines of Python where the exporter expects the binary, and four autouse fixtures are on in every test (`auto_enable_custom_integrations`, `mock_aiohttp_session`, `isolate_frames_dir` and `no_deprecated_ha_api`). `test_frame_store.py`, `test_encode.py`, `test_overlay.py` and `test_deflicker.py` run without the HA harness, because the modules they test import nothing from Home Assistant (see *Home Assistant conventions*). `test_overlay.py` and `test_deflicker.py` carry the same cases as `src/overlay-history.test.ts` and `src/deflicker.test.ts`, since the Python ports must agree with the card. `test_export.py` drives the exporter against the ffmpeg stand-in; one test uses the real binary and is skipped where it is not installed. `test_export_history.py` is the one file that runs against a real recorder. `test_versions.py` pins the version pair and the User-Agent. The harness traps that cost an afternoon:
 
-- `pytest-homeassistant-custom-component`'s `hass.config.config_dir` is a fixed directory inside site-packages, shared across tests and runs. The autouse `isolate_frames_dir` fixture redirects the archive to `tmp_path`; without it, frames accumulate between tests and retention assertions fail on counts from some earlier test.
+- `hass.config.config_dir` in a test is a fixed directory, `tests/testing_config/` (gitignored), shared across tests and runs. The autouse `isolate_frames_dir` fixture redirects the archive to `tmp_path`; without it, frames accumulate between tests and retention assertions fail on counts from some earlier test.
 - The capture tick is dispatched as a background task. The default `async_block_till_done()` does not await those, so assertions run while the encode is still in the executor. Use `async_block_till_done(wait_background_tasks=True)`.
 - The autouse `no_deprecated_ha_api` fixture fails any test that trips Home Assistant's deprecation channel, in both of HA's message shapes. A test that exercises a deprecated API on purpose takes `@pytest.mark.allow_deprecated_ha_api`; don't weaken the fixture.
 - Unknown markers fail the run (`strict_markers`), a hung fixture fails after 15 s, and a `DeprecationWarning` reached through our own code is an error (`pytest.ini` says which libraries are exempt and how to add one).
 
-**Card.** The suites sit beside the sources as `src/**/*.test.ts` and import from `vite-plus/test`, not `vitest`. Most run in plain Node and cover the pure modules: `frames.test.ts` (slot and URL maths, gaps, preloading), `dayticks.test.ts` and `sun.test.ts` (the marks under the scrubber), `deflicker.test.ts`, `overlay-history.test.ts`, `overlay-groups.test.ts` and `sparkline.test.ts` (the readings overlay), `export.test.ts` (range, crop and size maths for the video export), `config.test.ts` and `editor-fields.test.ts` (the defaults the editor shows and saves), `coalesce.test.ts` (latest-wins serialisation), `localize.test.ts` (key parity between the language packs) and `card-styles.test.ts` (the gated grid-cell rules and the stacking-context contract, checked on the stylesheet text, since Node does no layout). `editor.test.ts` and `sparkline.test.ts` read source files through Vite's `?raw` suffix to pin a contract the type-checker can't. Four suites need a DOM and opt in with a `@vitest-environment happy-dom` line in the file's leading comment: `card-render.test.ts` mounts the card (the fixed-height class, the missing-entity warnings), `card-refresh.test.ts` covers the frame-index poll stopping and restarting with the card, `export-player.test.ts` plays a finished export inside the card, and `version-banner.test.ts` covers the version banner. That one and `src/version-banner.ts` are the portfolio's shared copies: change them only by copying a new revision over both. `toolchain.test.ts` pins the `vite` override named in *Card toolchain*.
+**Card.** The suites sit beside the sources as `src/**/*.test.ts` and import from `vite-plus/test`, not `vitest`. Most run in plain Node and cover the pure modules: `frames.test.ts` (slot and URL maths, gaps, preloading), `days.test.ts` and `compare.test.ts` (the day timeline, one picture per day, before and after), `dayticks.test.ts` and `sun.test.ts` (the marks under the scrubber), `deflicker.test.ts`, `overlay-history.test.ts`, `overlay-groups.test.ts` and `sparkline.test.ts` (the readings overlay), `export.test.ts` (range, crop and size maths for the video export), `config.test.ts` and `editor-fields.test.ts` (the defaults the editor shows and saves), `coalesce.test.ts` (latest-wins serialisation), `localize.test.ts` (key parity between the language packs) and `card-styles.test.ts` (the gated grid-cell rules and the stacking-context contract, checked on the stylesheet text, since Node does no layout). `editor.test.ts` and `sparkline.test.ts` read source files through Vite's `?raw` suffix to pin a contract the type-checker can't. Ten suites need a DOM and opt in with a `@vitest-environment happy-dom` line in the file's leading comment: `card-render.test.ts` mounts the card (the fixed-height class, the missing-entity warnings), `card-refresh.test.ts` covers the frame-index poll stopping and restarting with the card, `card-day.test.ts`, `card-daily.test.ts` and `card-compare.test.ts` drive the timeline and its two modes, `card-aspect.test.ts`, `card-scrub.test.ts` and `card-sizes.test.ts` cover which copy of a frame is shown and at what shape, `export-player.test.ts` plays a finished export inside the card, and `version-banner.test.ts` covers the version banner. That one and `src/version-banner.ts` are the portfolio's shared copies: change them only by copying a new revision over both. `toolchain.test.ts` pins the `vite` override named in *Card toolchain*.
 
 - The HA components the card and editor host (`ha-card`, `ha-form`, `ha-icon`, `ha-alert`) are deliberately never defined in tests. An undefined element is inert, Lit renders straight through it, and not stubbing them is what keeps this layer free of a test harness.
 - happy-dom lays nothing out and paints nothing, so paint order, layout and the picture itself are checked on the stylesheet text or left to a browser.
@@ -159,7 +159,7 @@ npx vp test run --coverage --coverage.provider=v8 --coverage.reporter=text \
 | Package | Pin | Why |
 |---|---|---|
 | `ruff`, `mypy` | exact, `requirements_test.txt` | CI runs nightly; a floating linter turns the build red with no code change. The ruff `rev:` in `.pre-commit-config.yaml` must match; the mypy hook runs `.venv/bin/mypy`, so it follows the pin by itself. |
-| `pytest-homeassistant-custom-component` | `>=` floor with a `<` cap | it tracks HA core; pinning it would freeze the HA version tested against |
+| `pytest-homeassistant` | `>=` floor, no cap | one release per HA version; pinning it would freeze the HA version tested against |
 | `PyTurboJPEG` | exact, `requirements_test.txt` | not a dependency of the integration: `homeassistant.components.camera` imports `turbojpeg` at module level, and the test environment has no manifest-resolution step to install it. The pin equals what HA core's `camera` manifest requires, so the tests run the decoder users run, not the newest one. Dependabot is told to ignore it; raise it only when HA core does. |
 | `vite-plus` | exact, `package.json` | it decides what the committed bundle looks like; the `vite` override names the core it depends on |
 | `happy-dom` | exact | it decides what the DOM suites see; the siblings keep one version |
@@ -171,9 +171,9 @@ npx vp test run --coverage --coverage.provider=v8 --coverage.reporter=text \
 
 ## Translations
 
-Adding or changing a user-visible string means touching four files together: `strings.json`, `translations/en.json`, `translations/de.json`, and `icons.json` for a new entity. hassfest checks the keys in CI, and the German copy uses **du**, never **Sie**.
+Adding or changing a user-visible string means touching five files together: `strings.json`, `translations/en.json`, `translations/de.json`, `translations/nl.json`, and `icons.json` for a new entity. hassfest checks the keys in CI, and the German copy uses **du**, never **Sie**.
 
-The card's strings live in `src/localize/languages/{de,en}.json`. `src/localize/localize.ts` default-imports each pack (`import de from "./languages/de.json"`; a namespace import exposes each key as a named export, and a key that is a reserved word such as `export` then goes missing without an error), resolves the language from the card config first, then Home Assistant's, then English, and falls back to English for a missing key. `src/localize/localize.test.ts` compares the packs' keys. A new language is a pack beside `en.json` with the same keys, imported and added to the `languages` record the same way.
+The card's strings live in `src/localize/languages/{de,en,nl}.json`. `src/localize/localize.ts` default-imports each pack (`import de from "./languages/de.json"`; a namespace import exposes each key as a named export, and a key that is a reserved word such as `export` then goes missing without an error), resolves the language from the card config first, then Home Assistant's, then English, and falls back to English for a missing key. `src/localize/localize.test.ts` compares the packs' keys. A new language is a pack beside `en.json` with the same keys, imported and added to the `languages` record the same way.
 
 ## Home Assistant conventions
 
@@ -182,7 +182,7 @@ The card's strings live in `src/localize/languages/{de,en}.json`. `src/localize/
 - Every platform module sets `PARALLEL_UPDATES = 0`.
 - `encode.py`, `frame_store.py`, `overlay.py` and `deflicker.py` import nothing from `homeassistant`. That is structural, not stylistic: everything in them does blocking work (a WebP encode, `os.scandir`, `unlink`, drawing on a decoded frame), so every call must go through `hass.async_add_executor_job`. Keeping the modules HA-free makes an `await`-less call from async code visible on review rather than only as a blocking-call warning at runtime.
 - Frame filenames are wall-clock grid slots, never derived from upstream headers. The card addresses frames densely as `t0 + i * step`, so a frame must sit exactly on the grid. Naming files after a response's `Last-Modified` looks equivalent and silently overwrites one file forever against any camera whose header freezes.
-- The `USER_AGENT` constant goes on every outbound fetch; `tests/test_capture.py` checks it. The capture interval is the user's, so there is no poll floor to protect; what the integration owes the camera is one request per grid slot and no retry storm when it is down.
+- The `USER_AGENT` constant goes on every outbound fetch; `tests/test_capture.py` checks it. The capture interval is the user's, so there is no poll floor to protect; what the integration owes the camera is one request per grid slot and no retry storm when it is down: only above an hour is a failed capture tried again, four times (`CAPTURE_RETRY_DELAYS`).
 - ffmpeg and the recorder are soft dependencies of the export. Both are in `after_dependencies` and neither is imported at module level (the recorder imports sit inside `export.py`'s history step, with the reason beside them), so an install without them still loads and only the export reports the gap.
 - `unique_id` formulas are frozen: changing one wipes every existing install.
 - Diagnostics redact the fields in `TO_REDACT` in `diagnostics.py`: credentials, tokens and request headers; the set only grows. Test payloads are synthetic: never a real camera address or credential, not even in a fixture.
@@ -192,8 +192,10 @@ The card's strings live in `src/localize/languages/{de,en}.json`. `src/localize/
 | Module | Owns |
 |---|---|
 | `capture.py` | Fetching one still frame from the camera URL, and the freeze detection that stops a stuck camera from filling the archive with one picture. |
-| `coordinator.py` | The capture grid, scheduling each tick, pruning, teardown. |
+| `coordinator.py` | The capture grid, scheduling each tick, retries, pruning, teardown. |
+| `schedule.py` | Active hours and the start time of long intervals: which ticks save a frame. |
 | `frame_store.py` | The on-disk archive: paths, atomic writes, scanning, pruning and the run-length-encoded index. HA-free. |
+| `disk_guard.py`, `disk_policy.py`, `repairs.py` | The disk-space rule across all cameras: measuring and deleting, the decision itself (HA-free), and the notice to acknowledge. |
 | `encode.py` | WebP encoding of a captured frame. HA-free. |
 | `lights.py` | Switching lights on for the moment of capture and back off after, without stealing a lamp somebody turned on. |
 | `export.py` | Rendering a stretch of the archive to an MP4 through ffmpeg: picking frames, the overlay, cleanup. |
@@ -206,6 +208,7 @@ The card's strings live in `src/localize/languages/{de,en}.json`. `src/localize/
 | `src/editor.ts`, `src/editor-fields.ts` | The `ha-form` editor and, as plain data, what it shows. |
 | `src/config.ts` | One table of defaults, shared by the card and its editor. |
 | `src/frames.ts`, `src/dayticks.ts`, `src/sun.ts` | Frame-index maths, fetching archived frames through `views.py` into object URLs, and the marks under the scrubber. |
+| `src/days.ts`, `src/compare.ts`, `src/sizes.ts`, `src/zoom.ts` | The day timeline and one picture per day; the before-and-after comparison; which copy of a frame to ask for; zooming in full screen. |
 | `src/overlay-history.ts`, `src/overlay-groups.ts`, `src/sparkline.ts`, `src/deflicker.ts` | The readings overlay and the brightness smoothing. |
 | `src/export.ts` | Everything about the video export that needs no DOM. |
 | `src/coalesce.ts`, `src/version-banner.ts`, `src/utils.ts` | Latest-wins serialisation for the frame swap; the version banner (the portfolio's shared copy, never edited here); small shared helpers. |
@@ -215,7 +218,7 @@ Change one side of a ported module and change the other in the same commit; the 
 
 ### Adding a card option
 
-Add the key to `WebcamTimelapseCardConfig` in `src/types.ts`, its default to `DEFAULTS` in `src/config.ts`, and a field to `TOP_FIELDS` or one of the `GROUP_FIELDS` in `src/editor-fields.ts`, with an `editor.*` label in both language packs. `config.test.ts` pins the defaults and `editor-fields.test.ts` what the editor shows for the key.
+Add the key to `WebcamTimelapseCardConfig` in `src/types.ts`, its default to `DEFAULTS` in `src/config.ts`, and a field to `TOP_FIELDS` or one of the `GROUP_FIELDS` in `src/editor-fields.ts`, with an `editor.*` label in every language pack. `config.test.ts` pins the defaults and `editor-fields.test.ts` what the editor shows for the key.
 
 ## The overlay font
 

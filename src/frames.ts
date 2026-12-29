@@ -56,6 +56,13 @@ export function slotAt(index: FrameIndex, i: number): number | null {
   return index.t0 + i * index.step;
 }
 
+/** Grid position of the moment `slot`, inside the archive. */
+export function positionOf(index: FrameIndex, slot: number): number {
+  if (index.t0 === null) return 0;
+  const position = Math.round((slot - index.t0) / index.step);
+  return Math.min(Math.max(position, 0), Math.max(0, index.count - 1));
+}
+
 /**
  * Path of the frame at grid position `i` in the authenticated frame view.
  * An `<img>` cannot send the token it needs; fetch it through `FrameCache`.

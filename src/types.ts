@@ -128,6 +128,13 @@ export interface WebcamTimelapseCardConfig extends LovelaceCardConfig {
    */
   show_sun?: boolean;
   /**
+   * Name the timezone after the date and time on the picture.
+   *
+   * The card always shows Home Assistant's timezone, not the browser's. Off
+   * by default: it only tells you something when you look from elsewhere.
+   */
+  show_timezone?: boolean;
+  /**
    * Scrub one day at a time, with a date picker and day arrows over it,
    * instead of one long scrubber across the whole archive. On by default:
    * at ten-minute capture a fortnight is 2,000 frames on a bar a phone
@@ -136,6 +143,13 @@ export interface WebcamTimelapseCardConfig extends LovelaceCardConfig {
   day_timeline?: boolean;
   /** Start the day (or the archive) again from its first frame at the end. */
   loop?: boolean;
+  /**
+   * Start with one picture per day, the one nearest `daily_time`, instead of
+   * every frame. The card's calendar button switches between the two.
+   */
+  one_per_day?: boolean;
+  /** Time of day for one picture per day, `HH:MM` or `HH:MM:SS`. */
+  daily_time?: string;
   /** A tap on the picture shows it full screen rather than the camera dialog. */
   tap_fullscreen?: boolean;
   /** Width of the sparkline's window in hours, centred on the playhead. */
@@ -170,7 +184,9 @@ export interface WebcamTimelapseCardConfig extends LovelaceCardConfig {
    * Offer the video export under the timeline.
    *
    * On by default. A wall tablet that only ever shows the camera can
-   * turn it off and get the row back.
+   * turn it off and lose the button.
    */
   show_export?: boolean;
+  /** Offer the before and after comparison. On by default, like the export. */
+  show_compare?: boolean;
 }

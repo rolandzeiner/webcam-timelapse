@@ -300,10 +300,22 @@ class OverlaySpec:
     nights: list[tuple[float, float]] = field(default_factory=list)
     language: str = "en"
     show_stamp: bool = True
+    #: Name the timezone after the date and time.
+    stamp_zone: bool = False
     #: How wide the widest readings block is, as a share of the frame.
     readings_width: float = DEFAULT_READINGS_WIDTH
     #: How wide the date-and-time stamp is, as a share of the frame.
     stamp_width: float = DEFAULT_STAMP_WIDTH
+
+
+def zone_name(moment: datetime) -> str:
+    """The timezone of an aware ``moment``, such as "CET".
+
+    Zones without letters of their own call themselves "+0545"; on a picture
+    that needs the "UTC" in front to mean anything.
+    """
+    name = moment.tzname() or ""
+    return name if name.isalpha() else moment.strftime("UTC%:z")
 
 
 def parse_color(raw: str | None, fallback: Color = DEFAULT_ACCENT) -> Color:
@@ -514,13 +526,27 @@ class OverlayRenderer:
         return min(scale, room)
 
     def _layout_stamp(self) -> _StampLayout:
-        """Size the date-and-time box to its share of the frame's width."""
+        """Size the date-and-time box to its share of the frame's width.
+
+        The share is the date and time's own: a timezone after them makes the
+        box wider and leaves the text as large as it was.
+        """
         # Every stamp has this shape and the face has tabular digits, so
         # one measurement sizes the box for the whole export.
         sample = "0000-00-00 00:00"
-        natural = _load_font(_FONT).getlength(sample) + 2 * _STAMP_PAD[0]
+        measure = _load_font(_FONT).getlength
+        natural = measure(sample) + 2 * _STAMP_PAD[0]
         scale = self._spec.stamp_width * self._width / natural
         scale = max(scale, _MIN_FONT_PX / _FONT)
+        if self._spec.stamp_zone:
+            # "CET" or "CEST": room for the longer one, winter or summer.
+            year = datetime.now(self._spec.time_zone).year
+            names = (
+                zone_name(datetime(year, month, 1, tzinfo=self._spec.time_zone))
+                for month in (1, 7)
+            )
+            sample = f"{sample} {max(names, key=measure)}"
+            natural = measure(sample) + 2 * _STAMP_PAD[0]
         scale = min(scale, (self._width - 2 * self._margin) / natural)
 
         def px(css_pixels: float) -> int:
@@ -736,9 +762,10 @@ class OverlayRenderer:
         # ISO order with the year, not the card's weekday-and-day form: a
         # video outlives the dashboard it came from, and "Tue 13.10." means
         # nothing a year on.
-        text = datetime.fromtimestamp(slot, self._spec.time_zone).strftime(
-            "%Y-%m-%d %H:%M"
-        )
+        moment = datetime.fromtimestamp(slot, self._spec.time_zone)
+        text = moment.strftime("%Y-%m-%d %H:%M")
+        if self._spec.stamp_zone:
+            text = f"{text} {zone_name(moment)}"
         draw.text(
             (
                 margin + stamp.pad_x,

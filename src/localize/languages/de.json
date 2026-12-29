@@ -24,7 +24,23 @@
     "day": "Tag",
     "fullscreen_close": "Vollbild schließen",
     "loop_on": "Tag wiederholen",
-    "loop_off": "Am Ende des Tages anhalten"
+    "loop_off": "Am Ende des Tages anhalten",
+    "daily_on": "Ein Bild pro Tag zeigen",
+    "daily_off": "Alle Bilder zeigen",
+    "daily_time": "Uhrzeit"
+  },
+  "daily": {
+    "label": "Ein Bild pro Tag um",
+    "none": "Kein Tag hat ein Bild im Umkreis von zwei Stunden um {v}. Wähle eine andere Uhrzeit."
+  },
+  "compare": {
+    "open": "Zwei Zeitpunkte vergleichen",
+    "close": "Vergleich beenden",
+    "divider": "Trennlinie zwischen den beiden Bildern",
+    "sides": "Welches Bild die Zeitleiste bewegt",
+    "left": "Linkes Bild: {v}",
+    "right": "Rechtes Bild: {v}",
+    "pick": "Dieses Bild mit der Zeitleiste bewegen"
   },
   "track": {
     "label": "Position auf der Zeitleiste"
@@ -42,6 +58,7 @@
     "show_dayticks": "Tagesmarkierungen anzeigen",
     "show_graph": "Diagramme anzeigen",
     "show_sun": "Nacht markieren",
+    "show_timezone": "Zeitzone anzeigen",
     "autoplay": "Automatisch abspielen",
     "speed": "Geschwindigkeit",
     "graph_hours": "Diagramm-Zeitraum",
@@ -65,8 +82,12 @@
       "overlay_title": "Wird über den Messwerten angezeigt. Leer lassen für keine Überschrift.",
       "overlay_title_left": "Wird über den Messwerten angezeigt. Leer lassen für keine Überschrift.",
       "show_sun": "Hinterlegt die Stunden zwischen Sonnenuntergang und Sonnenaufgang in der Zeitleiste und in den Diagrammen, nach dem Standort deines Home Assistant.",
+      "show_timezone": "Ergänzt Datum und Uhrzeit um die Zeitzone, auf dem Bild und in exportierten Videos. Die Karte zeigt die Zeitzone von Home Assistant, nicht die deines Browsers.",
       "show_export": "Fügt der Wiedergabeleiste eine Export-Schaltfläche hinzu. Das Video wird von Home Assistant gerendert und im Medienordner gespeichert.",
+      "show_compare": "Fügt eine Schaltfläche hinzu, die zwei Zeitpunkte in einem Bild zeigt, mit einer Trennlinie zum Verschieben.",
       "day_timeline": "Der Zeitregler umfasst den gewählten Tag, mit Datumsauswahl und Tagespfeilen. Aus: ein Zeitregler über das ganze Archiv.",
+      "one_per_day": "Startet mit einem Bild pro Tag, immer zur gleichen Uhrzeit. Die Kalender-Schaltfläche auf der Karte schaltet es ein und aus.",
+      "daily_time": "Tage ohne Bild im Umkreis von zwei Stunden um diese Uhrzeit werden übersprungen.",
       "loop": "Am Ende des Tages (oder des Archivs) beginnt die Wiedergabe wieder beim ersten Bild.",
       "tap_fullscreen": "Aus: Antippen des Bildes öffnet den Dialog der Kamera.",
       "show_name": "Wird gezeigt, wenn kein Titel gesetzt ist."
@@ -76,6 +97,7 @@
     "overlay_title": "Überschrift",
     "overlay_title_left": "Überschrift",
     "show_export": "Videoexport anbieten",
+    "show_compare": "Vorher-nachher-Vergleich anbieten",
     "groups": {
       "right": "Messwerte rechts",
       "left": "Messwerte links",
@@ -96,6 +118,7 @@
       "export_on": "Videoexport",
       "export_off": "Ohne Videoexport",
       "one_day": "Ein Tag",
+      "one_per_day": "Ein Bild pro Tag um {v}",
       "whole_archive": "Ganzes Archiv",
       "loops": "Endlos"
     },
@@ -107,6 +130,8 @@
       "graph_hours": "Folgt dem Diagramm-Zeitraum der Karte, solange du ihn hier nicht änderst."
     },
     "day_timeline": "Ein Tag auf einmal",
+    "one_per_day": "Ein Bild pro Tag",
+    "daily_time": "Uhrzeit für ein Bild pro Tag",
     "loop": "Endlos abspielen",
     "tap_fullscreen": "Antippen für Vollbild",
     "title_size": "Titelgröße",
@@ -180,6 +205,7 @@
     "every_all": "Alle",
     "every_n": "Jedes {v}.",
     "every_hint": "Der Zeitraffer läuft schneller, das Video wird kürzer und die Datei kleiner.",
+    "daily": "Ein Bild pro Tag gegen {v}, wie auf der Karte.",
     "format": "Format",
     "aspects": {
       "native": "Wie Kamera",

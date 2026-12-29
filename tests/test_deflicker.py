@@ -17,21 +17,30 @@ from custom_components.webcam_timelapse.deflicker import (
 
 
 @pytest.mark.parametrize(
-    ("strength", "radius"),
+    ("strength", "minutes", "radius"),
+    # The same cases as in src/deflicker.test.ts.
     [
-        (0, 0),
-        (-5, 0),
-        (1, 1),  # rounds to 0, floored at 1: any non-zero strength does something
-        (50, 6),
-        (100, 12),
-        (500, 12),
+        (0, 10, 0),
+        (-5, 10, 0),
+        (1, 10, 1),  # rounds to 0, floored at 1: any strength does something
+        (50, 10, 6),
+        (100, 10, 12),
+        (500, 10, 12),
         # 4.5 frames. JavaScript's Math.round gives 5; Python's round() gives
         # 4. The card is the reference, so this has to be 5.
-        (37.5, 5),
+        (37.5, 10, 5),
+        # Two hours to each side at most.
+        (50, 30, 4),
+        (50, 60, 2),
+        # Hours apart, brightness is the time of day.
+        (50, 120, 0),
+        (100, 720, 0),
+        # Every day at the same time.
+        (50, 1440, 6),
     ],
 )
-def test_radius_for_strength(strength: float, radius: int) -> None:
-    assert radius_for_strength(strength) == radius
+def test_radius_for_strength(strength: float, minutes: int, radius: int) -> None:
+    assert radius_for_strength(strength, minutes * 60) == radius
 
 
 def test_zero_radius_changes_nothing() -> None:

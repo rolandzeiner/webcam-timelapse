@@ -15,8 +15,8 @@ import pytest
 from homeassistant.const import CONF_NAME, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
 from PIL import Image
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.syrupy import HomeAssistantSnapshotExtension
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.webcam_timelapse import frame_store
@@ -33,12 +33,11 @@ from custom_components.webcam_timelapse.const import (
     CONF_MAX_WIDTH,
     CONF_QUALITY,
     CONF_RETENTION_DAYS,
+    CONF_SOURCE_CAMERA,
     DOMAIN,
 )
 from custom_components.webcam_timelapse.coordinator import WebcamTimelapseCoordinator
 from custom_components.webcam_timelapse.encode import encode_webp
-
-pytest_plugins = "pytest_homeassistant_custom_component"
 
 # Canonical entry-data shape used across the test suite. Individual tests
 # splat overrides via ``{**BASE_ENTRY_DATA, ...}``. Hoisting it here
@@ -102,15 +101,20 @@ def make_entry(
     """A config entry with the canonical data, plus any overrides.
 
     `unique_id` has to be passed at construction: HA forbids assigning it
-    afterwards (`use async_update_entry instead`). It defaults to the real
-    URL-derived value so duplicate-abort tests behave like production.
+    afterwards (`use async_update_entry instead`). For a URL it defaults to the
+    real value, so duplicate-abort tests behave like production. For a camera
+    entity the default is only a stand-in: such a test passes its own.
     """
     data = {**BASE_ENTRY_DATA, **overrides}
+    if CONF_SOURCE_CAMERA in overrides:
+        # An entry has one source, a camera entity or a URL.
+        del data[CONF_URL]
+    source = str(data.get(CONF_URL) or data[CONF_SOURCE_CAMERA])
     return MockConfigEntry(
         domain=DOMAIN,
         title=str(data[CONF_NAME]),
         data=data,
-        unique_id=unique_id or compute_unique_id(str(data[CONF_URL])),
+        unique_id=unique_id or compute_unique_id(source),
         entry_id=entry_id,
     )
 
@@ -143,10 +147,9 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 def mock_aiohttp_session() -> Generator[None]:
     """Stop pycares from starting its background DNS thread.
 
-    pytest-homeassistant-custom-component's verify_cleanup fixture asserts
-    no stray threads remain at teardown, and the resolver thread violates
-    that. Patching async_get_clientsession where each module imports it is
-    enough.
+    pytest-homeassistant's verify_cleanup fixture asserts no stray threads
+    remain at teardown, and the resolver thread violates that. Patching
+    async_get_clientsession where each module imports it is enough.
     """
     with (
         patch("custom_components.webcam_timelapse.coordinator.async_get_clientsession"),
@@ -159,12 +162,11 @@ def mock_aiohttp_session() -> Generator[None]:
 def isolate_frames_dir(tmp_path: Path) -> Generator[Path]:
     """Redirect the frame archive to a per-test temporary directory.
 
-    pytest-homeassistant-custom-component's `hass.config.config_dir` is a
-    fixed directory INSIDE site-packages, shared by every test and every
-    run. Left alone, the archive accumulates real frames across tests —
-    which shows up as retention and purge assertions failing on counts
-    from some earlier test, and as junk written into the installed
-    package. `Config.path` joins with the config dir, and joining an
+    pytest-homeassistant's `hass.config.config_dir` is a fixed directory,
+    `tests/testing_config`, shared by every test and every run. Left alone,
+    the archive accumulates real frames across tests, which shows up as
+    retention and purge assertions failing on counts from some earlier
+    test. `Config.path` joins with the config dir, and joining an
     absolute path just returns it, so pointing STORAGE_SUBDIR at a tmp
     directory redirects everything while still exercising the real path
     resolution. Patched in both modules that imported the name.
@@ -226,9 +228,16 @@ def no_wall_clock_capture(request: pytest.FixtureRequest) -> Generator[None]:
     if request.node.get_closest_marker("real_capture_schedule"):
         yield
         return
-    with patch(
-        "custom_components.webcam_timelapse.coordinator.async_track_time_change",
-        return_value=lambda: None,
+    with (
+        patch(
+            "custom_components.webcam_timelapse.coordinator.async_track_time_change",
+            return_value=lambda: None,
+        ),
+        patch(
+            "custom_components.webcam_timelapse.coordinator."
+            "async_track_utc_time_change",
+            return_value=lambda: None,
+        ),
     ):
         yield
 

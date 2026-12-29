@@ -17,6 +17,14 @@
  * Pure module — takes numbers, returns numbers.
  */
 
+const HOUR = 3600;
+
+/**
+ * The furthest the smoothing window reaches to each side, in seconds. Frames a
+ * day apart have no such limit.
+ */
+const MAX_REACH = 2 * HOUR;
+
 /** Luminance per grid position; null where none was recorded. */
 export type LumaSeries = (number | null)[];
 
@@ -123,9 +131,15 @@ export function deflickerGains(
  *
  * One dial is enough for a user: "how hard should this try". Zero is off
  * so the setting has an honest way to mean "leave my footage alone".
+ *
+ * `step` is the capture interval in seconds. Between frames hours apart the
+ * brightness follows the time of day, which is not flicker: smoothing it
+ * darkens the day and lights up the night.
  */
-export function radiusForStrength(strength: number): number {
+export function radiusForStrength(strength: number, step: number): number {
   const clamped = Math.min(Math.max(strength, 0), 100);
-  if (clamped === 0) return 0;
-  return Math.max(1, Math.round((clamped / 100) * 12));
+  if (clamped === 0 || (step > HOUR && step < 24 * HOUR)) return 0;
+  const radius = Math.max(1, Math.round((clamped / 100) * 12));
+  // Daily frames all show the same time of day, so there any reach is fine.
+  return step > HOUR ? radius : Math.min(radius, Math.floor(MAX_REACH / step));
 }

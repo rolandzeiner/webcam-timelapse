@@ -28,15 +28,27 @@ _FLOOR: Final = 8
 
 _TRIM_FRACTION: Final = 0.15
 
+#: The furthest the smoothing window reaches to each side, in seconds. Frames a
+#: day apart have no such limit.
+_MAX_REACH: Final = 2 * 3600
+_HOUR: Final = 3600
 
-def radius_for_strength(strength: float) -> int:
-    """Map a 0-100 strength onto a smoothing radius in frames. 0 is off."""
+
+def radius_for_strength(strength: float, step: int) -> int:
+    """Map a 0-100 strength onto a smoothing radius in frames. 0 is off.
+
+    ``step`` is the capture interval in seconds. Between frames hours apart the
+    brightness follows the time of day, which is not flicker: smoothing it
+    darkens the day and lights up the night.
+    """
     clamped = min(max(strength, 0), 100)
-    if clamped == 0:
+    if clamped == 0 or _HOUR < step < 24 * _HOUR:
         return 0
     # floor(x + 0.5), not round(): Python rounds halves to even and
     # JavaScript rounds them up, and the two must pick the same radius.
-    return max(1, math.floor(clamped / 100 * 12 + 0.5))
+    radius = max(1, math.floor(clamped / 100 * 12 + 0.5))
+    # Daily frames all show the same time of day, so there any reach is fine.
+    return radius if step > _HOUR else min(radius, _MAX_REACH // step)
 
 
 def _trimmed_mean(values: list[float]) -> float:

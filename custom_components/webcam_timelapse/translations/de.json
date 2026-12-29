@@ -3,16 +3,18 @@
     "step": {
       "user": {
         "title": "Webcam hinzufügen",
-        "description": "Gib eine URL an, die ein einzelnes Standbild liefert. Home Assistant ruft es regelmäßig ab und bewahrt die Bilder auf, damit du später durch sie zurückscrollen kannst.",
+        "description": "Gib die Adresse eines einzelnen Standbilds an oder wähle eine Kamera, die es in Home Assistant schon gibt. In regelmäßigen Abständen wird ein Bild gespeichert, damit du später durch sie zurückscrollen kannst.",
         "data": {
           "name": "Name",
           "url": "Bild-URL",
+          "source_camera": "Kamera in Home Assistant",
           "capture_interval": "Aufnahme alle",
           "retention_days": "Bilder aufbewahren für",
           "max_size_gb": "Maximale Archivgröße"
         },
         "data_description": {
-          "url": "Der direkte Link zum Bild selbst, nicht zur Seite, auf der es eingebettet ist. Endet meist auf .jpg oder .png.",
+          "url": "Der direkte Link zum Bild selbst, nicht zur Seite, auf der es eingebettet ist. Endet meist auf .jpg oder .png. Leer lassen, wenn du unten eine Kamera wählst.",
+          "source_camera": "Statt einer Bild-URL: eine beliebige Kamera aus einer anderen Integration. Lass die URL dann leer.",
           "capture_interval": "Wie oft ein Bild gespeichert wird. Kürzere Abstände brauchen mehr Speicher und belasten den Server der Kamera stärker.",
           "retention_days": "Ältere Bilder werden automatisch gelöscht. 0 behält sie, bis die maximale Archivgröße oder die Speicherplatz-Regel die ältesten entfernt. Bei 10 Minuten und 1024 px sind das rund 10 MB pro Tag.",
           "max_size_gb": "Die ältesten Bilder werden gelöscht, sobald das Archiv größer ist, auch bevor sie so alt sind wie bei Bilder behalten. 0 bedeutet keine Grenze."
@@ -43,12 +45,14 @@
               "active_hours": "Nur zu aktiven Zeiten aufnehmen",
               "active_sun": "Sonnenaufgang bis Sonnenuntergang",
               "active_start": "Von",
+              "capture_start": "Startzeit der Aufnahme (UTC)",
               "active_end": "Bis"
             },
             "data_description": {
               "active_hours": "Aus lassen, um rund um die Uhr aufzunehmen. Einschalten für eine Kamera, die nachts nichts zeigt: keine dunklen Bilder, weniger Speicher.",
               "active_sun": "Nimmt auf, solange am Standort deines Zuhauses die Sonne über dem Horizont steht. So wandert das Fenster mit den Jahreszeiten; Von und Bis werden ignoriert.",
               "active_start": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ein Zeitraum über Mitternacht, etwa 22:00 bis 06:00, funktioniert.",
+              "capture_start": "Gilt für Intervalle über einer Stunde. Bei 24 Stunden wird täglich zur gewählten Uhrzeit in UTC aufgenommen.",
               "active_end": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ab dieser Uhrzeit werden bis zum nächsten Beginn keine Bilder gespeichert."
             }
           },
@@ -77,6 +81,7 @@
         "data": {
           "name": "Name",
           "url": "Bild-URL",
+          "source_camera": "Kamera in Home Assistant",
           "capture_interval": "Aufnahme alle",
           "retention_days": "Bilder aufbewahren für",
           "max_size_gb": "Maximale Archivgröße"
@@ -100,12 +105,14 @@
               "active_hours": "Nur zu aktiven Zeiten aufnehmen",
               "active_sun": "Sonnenaufgang bis Sonnenuntergang",
               "active_start": "Von",
+              "capture_start": "Startzeit der Aufnahme (UTC)",
               "active_end": "Bis"
             },
             "data_description": {
               "active_hours": "Aus lassen, um rund um die Uhr aufzunehmen. Einschalten für eine Kamera, die nachts nichts zeigt: keine dunklen Bilder, weniger Speicher.",
               "active_sun": "Nimmt auf, solange am Standort deines Zuhauses die Sonne über dem Horizont steht. So wandert das Fenster mit den Jahreszeiten; Von und Bis werden ignoriert.",
               "active_start": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ein Zeitraum über Mitternacht, etwa 22:00 bis 06:00, funktioniert.",
+              "capture_start": "Gilt für Intervalle über einer Stunde. Bei 24 Stunden wird täglich zur gewählten Uhrzeit in UTC aufgenommen. Wenn du sie änderst, verschwinden Bilder von anderen Uhrzeiten aus der Zeitleiste. Sie bleiben gespeichert und sind wieder da, sobald du die alte Zeit einstellst.",
               "active_end": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ab dieser Uhrzeit werden bis zum nächsten Beginn keine Bilder gespeichert."
             }
           },
@@ -128,6 +135,7 @@
           }
         },
         "data_description": {
+          "source_camera": "Statt einer Bild-URL: eine beliebige Kamera aus einer anderen Integration. Lass die URL dann leer.",
           "max_size_gb": "Die ältesten Bilder werden gelöscht, sobald das Archiv größer ist, auch bevor sie so alt sind wie bei Bilder behalten. 0 bedeutet keine Grenze."
         }
       },
@@ -141,6 +149,8 @@
       }
     },
     "error": {
+      "one_source": "Gib eine Bild-URL ein oder wähle eine Kamera, eines von beiden.",
+      "camera_no_image": "Diese Kamera hat kein Bild geliefert. Prüfe, ob sie eingeschaltet ist und in Home Assistant ein Bild zeigt.",
       "cannot_connect": "Die URL war nicht erreichbar. Prüfe die Adresse und ob Home Assistant die Kamera sehen kann.",
       "invalid_auth": "Die Kamera hat diese Zugangsdaten abgelehnt.",
       "invalid_url": "Das sieht nicht nach einer vollständigen URL aus.",
@@ -151,14 +161,15 @@
       "invalid_light": "Als Licht für die Aufnahme können nur Lichter und Schalter verwendet werden.",
       "invalid_light_window": "Das Zeitfenster muss zu unterschiedlichen Uhrzeiten beginnen und enden.",
       "invalid_active_window": "Die aktiven Zeiten beginnen und enden zur selben Uhrzeit.",
+      "active_hours_miss_capture": "Bei diesem Intervall und dieser Startzeit fällt keine Aufnahme in die aktiven Zeiten. Ändere das Intervall, die Startzeit oder die aktiven Zeiten.",
       "frames_path_public": "Dieser Ordner liegt in www, das Home Assistant ohne Anmeldung unter /local/ ausliefert. Wähle einen Ordner außerhalb von www.",
       "frames_path_shared": "Eine andere Kamera speichert ihre Bilder schon in diesem Ordner. Gib jeder Kamera einen eigenen Ordner."
     },
     "abort": {
-      "already_configured": "Diese Bild-URL ist bereits eingerichtet.",
+      "already_configured": "Diese Kamera ist bereits eingerichtet.",
       "reauth_successful": "Zugangsdaten aktualisiert.",
       "reconfigure_successful": "Einstellungen aktualisiert.",
-      "unique_id_mismatch": "Diese URL gehört zu einer anderen Kamera als der, die du gerade neu konfigurierst."
+      "unique_id_mismatch": "Das ist eine andere Kamera als die, die du gerade neu konfigurierst. Füge sie als neue hinzu, damit jede ihr eigenes Archiv behält."
     }
   },
   "options": {
@@ -191,12 +202,14 @@
               "active_hours": "Nur zu aktiven Zeiten aufnehmen",
               "active_sun": "Sonnenaufgang bis Sonnenuntergang",
               "active_start": "Von",
+              "capture_start": "Startzeit der Aufnahme (UTC)",
               "active_end": "Bis"
             },
             "data_description": {
               "active_hours": "Aus lassen, um rund um die Uhr aufzunehmen. Einschalten für eine Kamera, die nachts nichts zeigt: keine dunklen Bilder, weniger Speicher.",
               "active_sun": "Nimmt auf, solange am Standort deines Zuhauses die Sonne über dem Horizont steht. So wandert das Fenster mit den Jahreszeiten; Von und Bis werden ignoriert.",
               "active_start": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ein Zeitraum über Mitternacht, etwa 22:00 bis 06:00, funktioniert.",
+              "capture_start": "Gilt für Intervalle über einer Stunde. Bei 24 Stunden wird täglich zur gewählten Uhrzeit in UTC aufgenommen. Wenn du sie änderst, verschwinden Bilder von anderen Uhrzeiten aus der Zeitleiste. Sie bleiben gespeichert und sind wieder da, sobald du die alte Zeit einstellst.",
               "active_end": "Wird bei „Sonnenaufgang bis Sonnenuntergang“ ignoriert. Ab dieser Uhrzeit werden bis zum nächsten Beginn keine Bilder gespeichert."
             }
           },
@@ -245,6 +258,7 @@
       "invalid_light": "Als Licht für die Aufnahme können nur Lichter und Schalter verwendet werden.",
       "invalid_light_window": "Das Zeitfenster muss zu unterschiedlichen Uhrzeiten beginnen und enden.",
       "invalid_active_window": "Die aktiven Zeiten beginnen und enden zur selben Uhrzeit.",
+      "active_hours_miss_capture": "Bei diesem Intervall und dieser Startzeit fällt keine Aufnahme in die aktiven Zeiten. Ändere das Intervall, die Startzeit oder die aktiven Zeiten.",
       "frames_path_public": "Dieser Ordner liegt in www, das Home Assistant ohne Anmeldung unter /local/ ausliefert. Wähle einen Ordner außerhalb von www.",
       "frames_path_shared": "Eine andere Kamera speichert ihre Bilder schon in diesem Ordner. Gib jeder Kamera einen eigenen Ordner."
     }
@@ -268,7 +282,12 @@
         "15": "Alle 15 Minuten",
         "20": "Alle 20 Minuten",
         "30": "Alle 30 Minuten",
-        "60": "Jede Stunde"
+        "60": "Jede Stunde",
+        "120": "Alle 2 Stunden",
+        "240": "Alle 4 Stunden",
+        "360": "Alle 6 Stunden",
+        "720": "Alle 12 Stunden",
+        "1440": "Alle 24 Stunden"
       }
     },
     "max_width": {
@@ -407,6 +426,10 @@
           "name": "Größe von Datum und Uhrzeit",
           "description": "Breite von Datum und Uhrzeit in Prozent der Videobreite."
         },
+        "timestamp_timezone": {
+          "name": "Zeitzone anzeigen",
+          "description": "Ergänzt Datum und Uhrzeit um die Zeitzone, zum Beispiel CET."
+        },
         "overlay": {
           "name": "Sensorwerte",
           "description": "Werte, die ins Video gezeichnet werden, in derselben Form wie die Konfiguration der Karte: entities, entities_left, overlay_title, overlay_title_left, graph_hours, show_graph und show_sun."
@@ -434,6 +457,10 @@
         "every": {
           "name": "Jedes n-te Bild verwenden",
           "description": "1 verwendet alle Bilder. 5 verwendet jedes fünfte: Der Zeitraffer läuft fünfmal so schnell und das Video ist ein Fünftel so lang."
+        },
+        "daily_time": {
+          "name": "Ein Bild pro Tag um",
+          "description": "Nur ein Bild pro Tag verwenden, und zwar das, das dieser Uhrzeit am nächsten liegt. Tage ohne Bild im Umkreis von zwei Stunden werden ausgelassen. Leer: alle Bilder."
         }
       }
     }
@@ -465,6 +492,12 @@
     },
     "connection_error": {
       "message": "Die Kamera war nicht erreichbar: {error_type} ({error})."
+    },
+    "source_unavailable": {
+      "message": "Die Kamera {entity_id} ist in Home Assistant gerade nicht verfügbar."
+    },
+    "source_error": {
+      "message": "Die Kamera {entity_id} hat kein Bild geliefert: {error}"
     },
     "empty_response": {
       "message": "Die Kamera hat eine leere Antwort geliefert."
@@ -503,7 +536,7 @@
   "issues": {
     "camera_offline": {
       "title": "{entry_title} sendet keine neuen Bilder mehr",
-      "description": "Die letzten {ticks} Aufnahmen haben exakt dasselbe Bild geliefert. Meist heißt das, dass die Kamera oder die Software dahinter steht. Bis sie sich erholt, werden keine Bilder gespeichert, im Zeitraffer entsteht also eine Lücke.\n\nPrüfe, ob die Kamera eingeschaltet ist und ob sich ihre Bild-URL noch im Browser öffnen lässt."
+      "description": "Die letzten {ticks} Aufnahmen haben exakt dasselbe Bild geliefert. Meist heißt das, dass die Kamera oder die Software dahinter steht. Bis sie sich erholt, werden keine Bilder gespeichert, im Zeitraffer entsteht also eine Lücke.\n\nPrüfe, ob die Kamera eingeschaltet ist und ob sich ihr Bild noch ändert: Öffne ihre Bild-URL im Browser oder die Kamera selbst in Home Assistant."
     },
     "frames_public": {
       "title": "{entry_title}: Bilder sind öffentlich",
