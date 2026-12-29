@@ -118,7 +118,7 @@ export function labelWidthFor(trackPx: number): LabelWidth {
  * Month starts choose first: they carry the most orientation per pixel on a
  * long timeline. The other days fill the room between them, left to right.
  */
-export function labelledMarks(
+function labelledMarks(
   px: readonly number[],
   isMonthStart: readonly boolean[],
   trackPx: number,
