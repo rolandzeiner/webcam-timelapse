@@ -8,6 +8,48 @@
 
 Keep a webcam's history and scroll back through it. Home Assistant saves a picture from an image URL or one of your cameras on a schedule, stores every frame, and gives you a card that plays them back as a timelapse. Sensor readings beside the picture show the value **from the moment you scrolled to**.
 
+## Screenshots
+
+### Cards
+
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/card.webp" width="264" alt="Card on a snowy mountain lake at sunset, with temperature, snow and wind from that moment over the picture and a timeline of the day below" />
+      <br/><em>One day, with sensor readings</em>
+    </td>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/card-2.webp" width="264" alt="The same view in October and in December on one picture, with a divider between the two halves" />
+      <br/><em>Two dates compared</em>
+    </td>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/card-3.webp" width="264" alt="Card with the playback buttons over the picture and a timeline from October to December below" />
+      <br/><em>The whole archive on one bar</em>
+    </td>
+  </tr>
+</table>
+
+### Setup
+
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/card-config.webp" height="320" alt="Card editor with camera, title and sections for readings, graphs, timeline and playback, next to a preview of the card" />
+      <br/><em>Card editor</em>
+    </td>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/config-flow.webp" height="320" alt="Setup dialog with name, image URL, camera, capture interval, how long to keep frames and maximum archive size" />
+      <br/><em>Setup</em>
+    </td>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/rolandzeiner/webcam-timelapse/main/screenshots/card-4.webp" height="320" alt="Export panel below the card with range, frames per second, format, date and readings on the video, and the expected file size" />
+      <br/><em>Video export</em>
+    </td>
+  </tr>
+</table>
+
+*The webcam images in these screenshots are AI-generated.*
+
 ## Features
 
 - Captures an image URL or a Home Assistant camera, from every minute to once a day, and keeps up to a year of frames.
