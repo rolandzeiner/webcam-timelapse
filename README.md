@@ -249,7 +249,7 @@ Every option is also in the visual editor.
 Add the sensors you want shown over the picture:
 
 ```yaml
-overlay_title: Kleine Erlauf
+overlay_title: Mountain lake
 entities:
   - entity: sensor.wasserstand
     name: Level
@@ -301,7 +301,7 @@ Without them a millimetre of groundwater and half a metre of river draw the same
 **A second block goes on the left.** Put readings in `entities_left`, with `overlay_title_left` as its heading. It takes the same row options as `entities`. Adding it never moves `entities`, which keeps the bottom-right corner. A card with only `entities_left` shows one block on the left. On a narrow card both blocks stack at the top of the picture, below the date and time, right-hand block first, and keep their sparklines.
 
 ```yaml
-overlay_title: Kleine Erlauf      # bottom right
+overlay_title: Mountain lake      # bottom right
 entities:
   - entity: sensor.wasserstand
 
