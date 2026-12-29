@@ -402,6 +402,8 @@ async def test_reconfigure_after_the_camera_was_set_up_again(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], camera_input()
     )
+    # The entry was not set up, so the flow loads it; let that finish.
+    await hass.async_block_till_done()
 
     assert result["reason"] == "reconfigure_successful"
     assert entry.unique_id != before

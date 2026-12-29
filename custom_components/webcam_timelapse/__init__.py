@@ -157,10 +157,12 @@ async def async_setup_entry(
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # Single reload owner: this listener reloads on ANY update — options
     # changes AND the data writes from reconfigure/reauth. The config flow
-    # therefore uses async_update_and_abort (not the *_reload_* variant)
-    # plus _abort_if_unique_id_configured(reload_on_update=False), because
-    # pairing this listener with a reloading config-flow method reloads
-    # twice, and Home Assistant logs it as a misuse.
+    # therefore uses async_update_and_abort on a loaded entry (not the
+    # *_reload_* variant) plus _abort_if_unique_id_configured(
+    # reload_on_update=False), because pairing this listener with a reloading
+    # config-flow method reloads twice, and Home Assistant logs it as a
+    # misuse. A failed setup never gets here, so the flow reloads that entry
+    # itself: `_save_and_abort` in config_flow.py.
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
 
     if coordinator.source_camera is not None:
@@ -185,7 +187,7 @@ async def async_setup_entry(
 async def _async_reload_entry(
     hass: HomeAssistant, entry: WebcamTimelapseConfigEntry
 ) -> None:
-    """Reload the entry on any update. The SOLE reload owner."""
+    """Reload a loaded entry on any update. Its SOLE reload owner."""
     await hass.config_entries.async_reload(entry.entry_id)
 
 

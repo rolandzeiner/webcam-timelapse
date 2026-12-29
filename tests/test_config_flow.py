@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import aiohttp
 import pytest
 import voluptuous as vol
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.const import (
     CONF_NAME,
     CONF_PASSWORD,
@@ -48,7 +48,7 @@ from custom_components.webcam_timelapse.const import (
     DOMAIN,
 )
 
-from .conftest import make_entry
+from .conftest import make_entry, setup_entry
 
 URL = "https://cam.invalid/live.jpg"
 
@@ -816,6 +816,47 @@ async def test_reauth_rejects_bad_credentials(
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "invalid_auth"}
+
+
+@pytest.mark.parametrize("setup_failed", [False, True])
+@pytest.mark.parametrize("source", ["reauth", "reconfigure"])
+async def test_new_credentials_reload_once(
+    hass: HomeAssistant,
+    mock_probe: AsyncMock,
+    mock_fetch: AsyncMock,
+    source: str,
+    setup_failed: bool,
+) -> None:
+    """New settings take effect at once, also when the setup had failed on the old.
+
+    The update listener exists only after a successful setup. A flow that
+    relies on it alone says "successful" while the entry stays dead.
+    """
+    entry = make_entry(**{CONF_URL: URL, CONF_USERNAME: "cam", CONF_PASSWORD: "old"})
+    assert await setup_entry(hass, entry)
+    if setup_failed:
+        with patch(
+            "custom_components.webcam_timelapse.async_setup_entry", return_value=False
+        ):
+            await hass.config_entries.async_reload(entry.entry_id)
+        assert entry.state is ConfigEntryState.SETUP_ERROR
+
+    if source == "reauth":
+        flow = await entry.start_reauth_flow(hass)
+        new = {CONF_USERNAME: "cam", CONF_PASSWORD: "rotated"}
+    else:
+        flow = await entry.start_reconfigure_flow(hass)
+        new = user_input(advanced={CONF_USERNAME: "cam", CONF_PASSWORD: "rotated"})
+
+    with patch.object(
+        hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+    ) as reload:
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], new)
+        await hass.async_block_till_done()
+    assert result["reason"] == f"{source}_successful"
+    assert reload.call_count == 1
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[CONF_PASSWORD] == "rotated"
 
 
 # --- async_probe_url ------------------------------------------------------
