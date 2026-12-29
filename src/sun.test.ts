@@ -4,8 +4,7 @@ import { nightBands, nightSpans } from "./sun";
 
 const DAY = 86_400_000;
 
-/** Wieselburg an der Erlauf, the camera this card was built around. */
-const WIESELBURG = { lat: 48.13, lon: 15.14 };
+const VIENNA = { lat: 48.21, lon: 16.37 };
 
 /** Local wall-clock HH:MM of an epoch ms, in a named zone. */
 function clock(ms: number, zone: string): string {
@@ -27,18 +26,18 @@ function nightOf(day: string, lat: number, lon: number) {
 }
 
 describe("nightSpans", () => {
-  it("agrees with the published times for the camera's own location", () => {
-    // Wieselburg, 8 August 2026: sunset 20:29, sunrise next day 05:45
+  it("agrees with the published times for Vienna", () => {
+    // Vienna, 8 August 2026: sunset 20:20, sunrise next day 05:41
     // CEST. Anything more than a minute or two out means a sign or a
     // conversion is wrong, which is the entire risk in this file.
-    const night = nightOf("2026-08-08", WIESELBURG.lat, WIESELBURG.lon);
-    expect(clock(night.from, "Europe/Vienna")).toBe("20:27");
-    expect(clock(night.to, "Europe/Vienna")).toBe("05:46");
+    const night = nightOf("2026-08-08", VIENNA.lat, VIENNA.lon);
+    expect(clock(night.from, "Europe/Vienna")).toBe("20:22");
+    expect(clock(night.to, "Europe/Vienna")).toBe("05:41");
   });
 
   it("tracks the seasons", () => {
-    const summer = nightOf("2026-06-21", WIESELBURG.lat, WIESELBURG.lon);
-    const winter = nightOf("2026-12-21", WIESELBURG.lat, WIESELBURG.lon);
+    const summer = nightOf("2026-06-21", VIENNA.lat, VIENNA.lon);
+    const winter = nightOf("2026-12-21", VIENNA.lat, VIENNA.lon);
 
     // Shortest night of the year against the longest.
     expect(summer.to - summer.from).toBeLessThan(8.5 * 3_600_000);
@@ -82,15 +81,15 @@ describe("nightSpans", () => {
     // before. Walking only from the window start would miss it and shade
     // the wrong half of the chart.
     const from = Date.parse("2026-08-08T00:00:00Z"); // 02:00 CEST
-    const spans = nightSpans(from, from + 6 * 3_600_000, WIESELBURG.lat, WIESELBURG.lon);
+    const spans = nightSpans(from, from + 6 * 3_600_000, VIENNA.lat, VIENNA.lon);
     expect(spans[0]!.from).toBe(from);
-    expect(clock(spans[0]!.to, "Europe/Vienna")).toBe("05:45");
+    expect(clock(spans[0]!.to, "Europe/Vienna")).toBe("05:40");
   });
 
   it("clips to the window it was asked about", () => {
     const from = Date.parse("2026-08-08T00:00:00Z");
     const to = from + 2 * 3_600_000;
-    for (const span of nightSpans(from, to, WIESELBURG.lat, WIESELBURG.lon)) {
+    for (const span of nightSpans(from, to, VIENNA.lat, VIENNA.lon)) {
       expect(span.from).toBeGreaterThanOrEqual(from);
       expect(span.to).toBeLessThanOrEqual(to);
     }
@@ -98,12 +97,12 @@ describe("nightSpans", () => {
 
   it("refuses a window it cannot answer for", () => {
     const now = Date.parse("2026-08-08T00:00:00Z");
-    expect(nightSpans(now, now, WIESELBURG.lat, WIESELBURG.lon)).toEqual([]);
-    expect(nightSpans(now + DAY, now, WIESELBURG.lat, WIESELBURG.lon)).toEqual([]);
+    expect(nightSpans(now, now, VIENNA.lat, VIENNA.lon)).toEqual([]);
+    expect(nightSpans(now + DAY, now, VIENNA.lat, VIENNA.lon)).toEqual([]);
     expect(nightSpans(now, now + DAY, 91, 15)).toEqual([]);
     expect(nightSpans(now, now + DAY, Number.NaN, 15)).toEqual([]);
     // Wider than any archive; the loop guard rather than a real answer.
-    expect(nightSpans(now, now + 900 * DAY, WIESELBURG.lat, WIESELBURG.lon)).toEqual([]);
+    expect(nightSpans(now, now + 900 * DAY, VIENNA.lat, VIENNA.lon)).toEqual([]);
   });
 });
 
@@ -111,7 +110,7 @@ describe("nightBands", () => {
   const NOON = Date.parse("2026-08-08T12:00:00Z");
 
   it("positions each band as a fraction of the window", () => {
-    const bands = nightBands(NOON - DAY, NOON + DAY, WIESELBURG.lat, WIESELBURG.lon);
+    const bands = nightBands(NOON - DAY, NOON + DAY, VIENNA.lat, VIENNA.lon);
 
     expect(bands.length).toBeGreaterThan(0);
     for (const band of bands) {
@@ -122,7 +121,7 @@ describe("nightBands", () => {
   });
 
   it("gives roughly a third of a summer window to night", () => {
-    const bands = nightBands(NOON - DAY, NOON + DAY, WIESELBURG.lat, WIESELBURG.lon);
+    const bands = nightBands(NOON - DAY, NOON + DAY, VIENNA.lat, VIENNA.lon);
     const dark = bands.reduce((sum, band) => sum + band.width, 0);
     // Early August at 48°N: a shade over nine hours of darkness a day.
     expect(dark).toBeGreaterThan(0.35);
@@ -134,8 +133,8 @@ describe("nightBands", () => {
     // hatching over whatever it sits behind rather than context under it.
     // This is the one place that judgement is made, for both the charts
     // and the scrubber.
-    const wide = nightBands(NOON - DAY, NOON + DAY, WIESELBURG.lat, WIESELBURG.lon);
-    const dense = nightBands(NOON - 90 * DAY, NOON + 90 * DAY, WIESELBURG.lat, WIESELBURG.lon);
+    const wide = nightBands(NOON - DAY, NOON + DAY, VIENNA.lat, VIENNA.lon);
+    const dense = nightBands(NOON - 90 * DAY, NOON + 90 * DAY, VIENNA.lat, VIENNA.lon);
 
     expect(wide.length).toBeGreaterThan(0);
     expect(dense).toEqual([]);
@@ -152,6 +151,6 @@ describe("nightBands", () => {
   });
 
   it("refuses a window with no width", () => {
-    expect(nightBands(NOON, NOON, WIESELBURG.lat, WIESELBURG.lon)).toEqual([]);
+    expect(nightBands(NOON, NOON, VIENNA.lat, VIENNA.lon)).toEqual([]);
   });
 });

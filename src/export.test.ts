@@ -424,8 +424,10 @@ describe("mediaBrowserPath", () => {
   it("opens the media browser on the folder, as the panel encodes it", () => {
     // One segment, `<type>,<id>` encoded whole; a local folder's type is
     // the empty string, so the segment starts with an encoded comma.
-    expect(mediaBrowserPath("media-source://media_source/local/webcam_timelapse/wieselburg")).toBe(
-      "/media-browser/browser/%2Cmedia-source%3A%2F%2Fmedia_source%2Flocal%2Fwebcam_timelapse%2Fwieselburg",
+    expect(
+      mediaBrowserPath("media-source://media_source/local/webcam_timelapse/mountain_lake"),
+    ).toBe(
+      "/media-browser/browser/%2Cmedia-source%3A%2F%2Fmedia_source%2Flocal%2Fwebcam_timelapse%2Fmountain_lake",
     );
   });
 

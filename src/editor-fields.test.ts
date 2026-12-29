@@ -76,10 +76,10 @@ describe("group summaries", () => {
     expect(
       groupSummary(
         "right",
-        config({ overlay_title: "Kleine Erlauf", entities: [{ entity: "a" }, { entity: "b" }] }),
+        config({ overlay_title: "Mountain lake", entities: [{ entity: "a" }, { entity: "b" }] }),
         t,
       ),
-    ).toBe("Kleine Erlauf · values_many(2)");
+    ).toBe("Mountain lake · values_many(2)");
     expect(groupSummary("left", config({ entities_left: [{ entity: "a" }] }), t)).toBe(
       "values_one",
     );

@@ -115,7 +115,7 @@ def user_input(**overrides: Any) -> dict[str, Any]:
     }
     schedule.update(overrides.pop("schedule", {}))
     return {
-        CONF_NAME: "Kleine Erlauf",
+        CONF_NAME: "Mountain lake",
         CONF_URL: URL,
         CONF_CAPTURE_INTERVAL: "10",
         CONF_RETENTION_DAYS: 14,
@@ -202,7 +202,7 @@ async def test_user_flow_creates_entry(
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Kleine Erlauf"
+    assert result["title"] == "Mountain lake"
     data = result["data"]
     assert data[CONF_URL] == URL
     # Coerced off the string the select returns.

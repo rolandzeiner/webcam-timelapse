@@ -301,7 +301,7 @@ async def test_the_own_live_view_cannot_be_a_source(
     hass: HomeAssistant, get_image: AsyncMock
 ) -> None:
     """A timelapse of a timelapse camera would only copy it, a step behind."""
-    own = register_camera(hass, "erlauf_live_view", DOMAIN)
+    own = register_camera(hass, "mountain_lake_live_view", DOMAIN)
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
