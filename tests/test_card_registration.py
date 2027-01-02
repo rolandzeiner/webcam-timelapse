@@ -23,6 +23,8 @@ from custom_components.webcam_timelapse.card_registration import (
 )
 from custom_components.webcam_timelapse.const import CARD_VERSION, DOMAIN
 
+from .conftest import make_entry, setup_entry
+
 CARD_URL = f"{URL_BASE}/webcam-timelapse-card.js"
 
 
@@ -234,6 +236,25 @@ async def test_register_keeps_a_sibling_update(
     assert [item["url"] for item in resources.async_items()] == [
         f"{card}?v={CARD_VERSION}" for card in cards
     ]
+
+
+async def test_a_camera_added_after_the_last_one_brings_the_card_back(
+    hass: HomeAssistant, hass_storage: dict[str, Any], mock_fetch: AsyncMock
+) -> None:
+    """Without a restart: `async_setup` doesn't run a second time."""
+    assert await async_setup_component(hass, "http", {})
+    resources = _stored_lovelace(hass, hass_storage)
+    first = make_entry()
+    assert await setup_entry(hass, first)
+    registered = [item["url"] for item in resources.async_items()]
+    assert registered
+
+    await hass.config_entries.async_remove(first.entry_id)
+    await hass.async_block_till_done()
+    assert resources.async_items() == []
+
+    assert await setup_entry(hass, make_entry(entry_id="01TESTENTRYID0000000000001"))
+    assert [item["url"] for item in resources.async_items()] == registered
 
 
 async def test_the_bundle_is_served_while_ha_is_starting(

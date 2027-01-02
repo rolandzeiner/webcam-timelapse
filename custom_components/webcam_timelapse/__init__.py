@@ -15,6 +15,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_registry import EventEntityRegistryUpdatedData
 from homeassistant.helpers.event import async_track_entity_registry_updated_event
+from homeassistant.util.hass_dict import HassKey
 
 from .card_registration import JSModuleRegistration
 from .const import (
@@ -37,6 +38,9 @@ from .views import async_register_frame_view
 from .websocket import async_register_websocket_commands
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+# Set once the last entry has taken the card's dashboard resource with it.
+_CARD_WITHDRAWN: HassKey[bool] = HassKey(f"{DOMAIN}_card_withdrawn")
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -116,6 +120,10 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: WebcamTimelapseConfigEntry
 ) -> bool:
     """Set up Webcam Timelapse from a config entry."""
+    if hass.data.pop(_CARD_WITHDRAWN, False):
+        # async_setup, which registers the card, runs once per HA start.
+        await JSModuleRegistration(hass).async_register()
+
     # Two cameras in one folder overwrite each other's frames and prune each
     # other's archive. The forms refuse that; for entries saved before they
     # did, the older entry (ULIDs sort by creation) keeps the folder and the
@@ -235,3 +243,4 @@ async def async_remove_entry(
         return
 
     await JSModuleRegistration(hass).async_unregister()
+    hass.data[_CARD_WITHDRAWN] = True
