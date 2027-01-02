@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.webcam_timelapse.card_registration import (
     URL_BASE,
     JSModuleRegistration,
 )
-from custom_components.webcam_timelapse.const import CARD_VERSION
+from custom_components.webcam_timelapse.const import CARD_VERSION, DOMAIN
 
 CARD_URL = f"{URL_BASE}/webcam-timelapse-card.js"
 
@@ -94,19 +97,16 @@ async def test_missing_lovelace_still_mounts_the_bundle(
     registration = JSModuleRegistration(http_hass)
     registration.lovelace = None
 
+    await registration.async_register_path()
     await registration.async_register()
 
     http_hass.http.async_register_static_paths.assert_awaited_once()
 
 
-async def test_registration_skipped_without_http(hass: HomeAssistant) -> None:
+async def test_the_bundle_is_not_served_without_http(hass: HomeAssistant) -> None:
     hass.http = None  # type: ignore[attr-defined]
-    registration = JSModuleRegistration(hass)
-    registration.lovelace = lovelace()
 
-    await registration.async_register()
-
-    registration.lovelace.resources.async_create_item.assert_not_awaited()
+    await JSModuleRegistration(hass).async_register_path()  # must not raise
 
 
 async def test_legacy_mode_attribute_is_read(http_hass: HomeAssistant) -> None:
@@ -161,3 +161,21 @@ async def test_waits_for_lovelace_resources_to_load(
 
     later.assert_called_once()
     registration.lovelace.resources.async_create_item.assert_not_awaited()
+
+
+async def test_the_bundle_is_served_while_ha_is_starting(
+    hass: HomeAssistant, hass_client_no_auth: ClientSessionGenerator
+) -> None:
+    """HA's web server answers before the started event, so the path must too.
+
+    The resource of the last run already sends every dashboard to the bundle,
+    and a page asks for it once: a 404 leaves the card out until a reload.
+    """
+    hass.set_state(CoreState.starting)
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, DOMAIN, {})
+    client = await hass_client_no_auth()
+
+    response = await client.get(CARD_URL)
+
+    assert response.status == HTTPStatus.OK

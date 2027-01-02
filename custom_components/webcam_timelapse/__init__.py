@@ -71,6 +71,9 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     async_register_frame_view(hass)
 
     registration = JSModuleRegistration(hass)
+    # Right away: HA's web server answers before the started event, and the
+    # resource of the last run already sends every dashboard to the bundle.
+    await registration.async_register_path()
 
     async def _register_card(_event: Event | None = None) -> None:
         await registration.async_register()
