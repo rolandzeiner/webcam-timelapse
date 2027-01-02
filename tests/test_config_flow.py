@@ -362,7 +362,7 @@ async def test_another_cameras_storage_folder_is_refused(
 
 
 async def test_a_camera_keeps_its_own_storage_folder_in_options(
-    hass: HomeAssistant, mock_probe: AsyncMock, tmp_path: Path
+    hass: HomeAssistant, mock_probe: AsyncMock, mock_fetch: AsyncMock, tmp_path: Path
 ) -> None:
     own = str(tmp_path / "frames")
     entry = make_entry(**{CONF_URL: URL, CONF_FRAMES_PATH: own})
@@ -372,6 +372,7 @@ async def test_a_camera_keeps_its_own_storage_folder_in_options(
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], options_input(advanced={CONF_FRAMES_PATH: own})
     )
+    await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
@@ -936,3 +937,59 @@ async def test_probe_sends_basic_auth_as_a_header(hass: HomeAssistant) -> None:
 
     sent = session.get.call_args.kwargs["headers"]
     assert sent["Authorization"] == "Basic Ym9iOmh1bnRlcjI="
+
+
+async def test_confirming_the_stored_password_reloads_once(
+    hass: HomeAssistant, mock_probe: AsyncMock, mock_fetch: AsyncMock
+) -> None:
+    """HA stops polling once the login is refused, so reauth has to restart it.
+
+    Nothing changes in the entry, and then the update listener stays quiet.
+    """
+    entry = make_entry(**{CONF_URL: URL, CONF_USERNAME: "cam", CONF_PASSWORD: "old"})
+    assert await setup_entry(hass, entry)
+    flow = await entry.start_reauth_flow(hass)
+
+    with patch.object(
+        hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+    ) as reload:
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {CONF_USERNAME: "cam", CONF_PASSWORD: "old"}
+        )
+        await hass.async_block_till_done()
+
+    assert result["reason"] == "reauth_successful"
+    assert reload.call_count == 1
+    assert entry.state is ConfigEntryState.LOADED
+
+
+@pytest.mark.parametrize("setup_failed", [False, True])
+async def test_saved_options_reload_once(
+    hass: HomeAssistant,
+    mock_probe: AsyncMock,
+    mock_fetch: AsyncMock,
+    setup_failed: bool,
+) -> None:
+    """Also when the setup had failed: then there is no update listener."""
+    entry = make_entry(**{CONF_URL: URL, CONF_USERNAME: "cam", CONF_PASSWORD: "old"})
+    assert await setup_entry(hass, entry)
+    if setup_failed:
+        with patch(
+            "custom_components.webcam_timelapse.async_setup_entry", return_value=False
+        ):
+            await hass.config_entries.async_reload(entry.entry_id)
+        assert entry.state is ConfigEntryState.SETUP_ERROR
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+
+    with patch.object(
+        hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+    ) as reload:
+        result = await hass.config_entries.options.async_configure(
+            flow["flow_id"], options_input(advanced={CONF_QUALITY: 61})
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert reload.call_count == 1
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.options[CONF_QUALITY] == 61

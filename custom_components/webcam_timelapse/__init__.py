@@ -173,7 +173,7 @@ async def async_setup_entry(
     # reload_on_update=False), because pairing this listener with a reloading
     # config-flow method reloads twice, and Home Assistant logs it as a
     # misuse. A failed setup never gets here, so the flow reloads that entry
-    # itself: `_save_and_abort` in config_flow.py.
+    # itself: `_save_and_reload` in config_flow.py.
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
 
     if coordinator.source_camera is not None:
