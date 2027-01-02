@@ -1,6 +1,7 @@
 """Lovelace JS module registration for Webcam Timelapse.
 
-Canonical pattern from the HA developer community guide:
+Based on the HA developer community guide, but it reads the resource list
+itself where the guide polls until something else has:
 https://community.home-assistant.io/t/developer-guide-embedded-lovelace-card-in-a-home-assistant-integration/974909
 
 Storage-vs-yaml detection — ground truth verified against HA core:
@@ -21,9 +22,10 @@ existing on every HA version.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 # Compound ignore, same reasoning as LOVELACE_DATA below:
 #   - attr-defined: HA 2026.8 moved StaticPathConfig into
@@ -41,7 +43,7 @@ from homeassistant.components.http import (  # type: ignore[attr-defined,unused-
     StaticPathConfig,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.event import async_call_later
+from homeassistant.util.hass_dict import HassKey
 
 from .const import CARD_URL_BASE, CARD_VERSION
 
@@ -75,13 +77,9 @@ _LOGGER = logging.getLogger(__name__)
 URL_BASE = CARD_URL_BASE
 
 
-# Cap on _async_wait_for_lovelace_resources retry ticks. Each tick is 5s,
-# so 60 ticks = 5 min. Reaching the cap means Lovelace's resource loader
-# never flipped `loaded` — broken storage, YAML-mode race during reload,
-# or future Lovelace internals change. Cheaper to surface the bad state
-# with one warning than poll forever.
-_LOVELACE_LOAD_RETRY_MAX = 60
-_LOVELACE_LOAD_RETRY_INTERVAL_S = 5
+# One lock for every integration that carries this module, so the key is the
+# same in all of them: never rename it in one repo. See _async_load_resources.
+_RESOURCES_LOCK: HassKey[asyncio.Lock] = HassKey("rz_lovelace_resources_lock")
 
 JSMODULES: list[dict[str, str]] = [
     {
@@ -112,7 +110,8 @@ class JSModuleRegistration:
     async def async_register(self) -> None:
         """Register frontend resources."""
         if self.lovelace is not None and self._is_storage_mode():
-            await self._async_wait_for_lovelace_resources()
+            await self._async_load_resources()
+            await self._async_register_modules()
 
     def _is_storage_mode(self) -> bool:
         """Read the LovelaceData storage-vs-yaml field.
@@ -159,43 +158,20 @@ class JSModuleRegistration:
         except RuntimeError:
             _LOGGER.debug("Path already registered: %s", URL_BASE)
 
-    async def _async_wait_for_lovelace_resources(self) -> None:
-        """Wait for Lovelace resources to load, then register modules.
+    async def _async_load_resources(self) -> None:
+        """Have Lovelace read its stored resource list.
 
-        Retry loop is BOUNDED — see the rationale next to
-        ``_LOVELACE_LOAD_RETRY_MAX`` above. Without the cap the loop
-        would poll every 5 s forever if ``loaded`` never flips true.
+        HA reads it only when a client first asks for it. Waiting for that
+        would give the first page opened after an update the old ``?v=`` URL,
+        and with it the old card. HA doesn't guard the read against a second
+        one at the same time: the later one puts the stored list back over
+        whatever the first caller has changed since, hence the lock. It covers
+        the integrations that carry this module, not a page that asks HA for
+        the list at that moment.
         """
-        # Guarded by async_register(); narrow the Optional for mypy --strict.
         assert self.lovelace is not None
-        attempts = 0
-
-        async def _check_loaded(_now: Any) -> None:
-            nonlocal attempts
-            assert self.lovelace is not None
-            if self.lovelace.resources.loaded:
-                await self._async_register_modules()
-                return
-            attempts += 1
-            if attempts >= _LOVELACE_LOAD_RETRY_MAX:
-                _LOGGER.warning(
-                    "Lovelace resources never reported `loaded` after %d × %ds "
-                    "(broken storage, YAML-mode race, or Lovelace internals "
-                    "change?). Giving up — users on storage mode will need to "
-                    "reload the integration once Lovelace is back online.",
-                    _LOVELACE_LOAD_RETRY_MAX,
-                    _LOVELACE_LOAD_RETRY_INTERVAL_S,
-                )
-                return
-            _LOGGER.debug(
-                "Lovelace resources not loaded, retrying in %ds (%d/%d)",
-                _LOVELACE_LOAD_RETRY_INTERVAL_S,
-                attempts,
-                _LOVELACE_LOAD_RETRY_MAX,
-            )
-            async_call_later(self.hass, _LOVELACE_LOAD_RETRY_INTERVAL_S, _check_loaded)
-
-        await _check_loaded(0)
+        async with self.hass.data.setdefault(_RESOURCES_LOCK, asyncio.Lock()):
+            await self.lovelace.resources.async_get_info()
 
     async def _async_register_modules(self) -> None:
         """Register or update JavaScript modules."""
